@@ -45,3 +45,5 @@ body:has(#stage-view:not(.hidden)){padding:0;background:#061225}body:has(#stage-
 #stage-fast-invite.visible{display:inline-block;color:#ff858f;font-weight:800;border:1px solid #e7556680;border-radius:20px;padding:8px 13px;background:#350f19aa}
 #stage-view.fast-mode .stage-team-qr{border:2px solid #e54c5b}
 @media(max-width:700px){.stage-question.showing-result{min-height:300px}.result-icon{width:88px;height:88px;border-width:4px;font-size:58px}.result-title{font-size:29px}.result-reward{font-size:18px}.stage-team-qr{width:102px;height:102px}.stage-team-qr img{width:92px;height:92px}.stage-bottom{gap:8px;flex-wrap:wrap;justify-content:center}}
+
+.stage-audio-enable{position:fixed;left:22px;bottom:22px;z-index:20;border:1px solid #e4b761aa;border-radius:24px;padding:13px 20px;background:#10223edb;color:#f3d68d;font-weight:800;font-size:15px;box-shadow:0 8px 30px #020814aa;backdrop-filter:blur(8px)}
