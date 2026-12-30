@@ -9,3 +9,22 @@ body:has(#stage-view:not(.hidden)){padding:0;background:#061225}body:has(#stage-
 .stage-question:not(.prize-intro) #stage-prize{display:none}
 @media(max-width:700px){.stage-scores{grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr)}.stage-scores>.stage-team{width:100%}.stage-question.prize-intro{min-height:270px}}
 .join-view{min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at 50% 15%,#20365b,transparent 55%),var(--bg)}.join-card{width:min(430px,100%);text-align:center;border:1px solid #9b814640;border-radius:20px;padding:32px 24px;background:linear-gradient(145deg,#182b49,#101e38);box-shadow:0 20px 70px #02081466}.join-crescent{font-size:58px;color:var(--gold);margin-bottom:14px}.join-card h1{font-family:Amiri,serif;font-size:32px;color:#f0d28a;margin:8px}.join-card p{font-size:12px;color:#aab8cb;line-height:1.9}.join-button{width:100%;padding:16px;margin:20px 0 8px}.join-button:disabled{opacity:.45;cursor:not-allowed}.join-timer{font-size:24px;color:var(--gold);min-height:32px}.join-foot{font-size:10px;color:#7588a4;margin-top:22px}
+/* Fast round accents and team priority markers */
+#stage-view.fast-mode{background-image:linear-gradient(180deg,rgba(28,4,12,.5),rgba(6,10,24,.65)),url('ramadan-stage-bg.png')}
+#stage-view.fast-mode .stage-question{border-color:#e84a5a99;box-shadow:0 16px 60px #23040caa}
+#stage-view.fast-mode .stage-category,#stage-view.fast-mode .stage-emblem{color:#ff7b86}
+#stage-view.fast-mode .stage-team.prioritized{border-color:#42dc95;box-shadow:0 0 28px #2dd88955,inset 0 0 20px #2dd88916}
+.stage-team-priority{min-height:22px;margin-top:6px;font-size:11px;font-weight:800;color:#70e4a8}
+.stage-team-priority.active{border:1px solid #45d28e;border-radius:20px;padding:5px 12px;background:#134332;box-shadow:0 0 18px #49d99344}
+.stage-team-qr{margin:8px auto 0;width:82px;height:82px;padding:4px;background:#fff;border-radius:9px;box-shadow:0 0 18px #edca7955}
+.stage-team-qr img{display:block;width:74px;height:74px}
+#stage-view.fast-mode .stage-team-qr{border:1px solid #e54c5b}
+.join-view{background-image:linear-gradient(180deg,rgba(4,12,28,.45),rgba(4,12,28,.62)),url('ramadan-stage-bg.png');background-position:center;background-size:cover}
+.join-card{width:min(420px,100%);padding:28px 22px;background:rgba(7,20,40,.8);backdrop-filter:blur(10px)}
+.join-button:disabled{opacity:1;background:#555e6d;border:1px solid #737d8b;color:#d4d8df;box-shadow:none}
+.join-button:not(:disabled){background:#d94350;color:#fff;box-shadow:0 0 25px #d9435055}
+.join-button.is-owner:disabled{background:#138b55;border-color:#45d993;color:#fff;box-shadow:0 0 28px #36d78a66}
+.stage-top h1{font-family:inherit;font-weight:800}
+
+#stage-view.fast-mode .stage-timer{color:#ff7781;text-shadow:0 0 18px #ed334b88}
+
