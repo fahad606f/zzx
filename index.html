@@ -1,0 +1,704 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0b1f31">
+<title>ZZX | مسابقة رمضان</title>
+
+<style>
+:root {
+  --navy:#0b1f31;
+  --navy2:#102b42;
+  --panel:#142b40;
+  --gold:#d4af37;
+  --gold2:#f1d77a;
+  --white:#f7f8fb;
+  --muted:#a9b8c8;
+  --line:rgba(241,215,122,.22);
+}
+
+* { box-sizing:border-box; }
+
+body {
+  margin:0;
+  min-height:100vh;
+  color:var(--white);
+  font-family:Tahoma,Arial,sans-serif;
+  background:radial-gradient(ellipse at top,#28435a,var(--navy) 60%,#071522);
+}
+
+button,input { font:inherit; }
+
+button { cursor:pointer; }
+
+.shell {
+  max-width:1180px;
+  margin:auto;
+  padding:22px;
+}
+
+header {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:15px;
+  margin-bottom:25px;
+}
+
+.brand {
+  display:flex;
+  align-items:center;
+  gap:12px;
+}
+
+.moon {
+  font-size:40px;
+  color:var(--gold2);
+}
+
+h1 {
+  color:var(--gold2);
+  margin:0;
+  font-size:30px;
+}
+
+.sub {
+  color:var(--muted);
+  font-size:13px;
+  margin-top:5px;
+}
+
+.pill {
+  border:1px solid var(--line);
+  border-radius:30px;
+  padding:9px 14px;
+  color:var(--gold2);
+}
+
+.tabs {
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-bottom:18px;
+}
+
+.tab,.btn {
+  border:1px solid var(--line);
+  background:#1b3850;
+  color:white;
+  border-radius:12px;
+  padding:12px 17px;
+}
+
+.tab.active,.btn.primary {
+  background:linear-gradient(135deg,#d4af37,#a77b19);
+  color:#172333;
+  border:0;
+  font-weight:bold;
+}
+
+.grid {
+  display:grid;
+  grid-template-columns:1.4fr .8fr;
+  gap:16px;
+}
+
+.card {
+  background:linear-gradient(145deg,#1b3850,#0f2436);
+  border:1px solid var(--line);
+  border-radius:20px;
+  padding:20px;
+  box-shadow:0 18px 48px #0005;
+}
+
+.card h2 {
+  color:var(--gold2);
+  margin-top:0;
+}
+
+.question {
+  font-size:30px;
+  line-height:1.7;
+  margin:25px 0;
+}
+
+.answers {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:12px;
+}
+
+.answer {
+  padding:16px;
+  text-align:right;
+  border:1px solid #52697c;
+  background:#10283c;
+  color:white;
+  border-radius:14px;
+}
+
+.answer.correct {
+  background:#15583e;
+  border-color:#53c995;
+}
+
+.answer.wrong {
+  background:#642d36;
+  border-color:#e37b84;
+}
+
+.stats {
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:9px;
+}
+
+.stat {
+  background:#0d2235;
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:13px;
+}
+
+.stat small {
+  display:block;
+  color:var(--muted);
+  margin-bottom:8px;
+}
+
+.stat strong {
+  color:var(--gold2);
+  font-size:21px;
+}
+
+.team {
+  padding:15px;
+  border:1px solid var(--line);
+  border-radius:14px;
+  margin-bottom:10px;
+  background:#0d2235;
+}
+
+.teamline {
+  display:flex;
+  justify-content:space-between;
+  gap:10px;
+  align-items:center;
+}
+
+.team strong { color:var(--gold2); }
+
+.controls {
+  display:flex;
+  flex-wrap:wrap;
+  gap:9px;
+  margin-top:16px;
+}
+
+.field {
+  display:grid;
+  gap:8px;
+  margin:12px 0;
+}
+
+.field label {
+  color:var(--muted);
+  font-size:14px;
+}
+
+input {
+  width:100%;
+  padding:12px;
+  border-radius:10px;
+  border:1px solid #52697c;
+  background:#0b1f31;
+  color:white;
+}
+
+.notice {
+  padding:15px;
+  border:1px solid var(--gold);
+  border-radius:14px;
+  background:#443715;
+  color:#ffedb2;
+  margin:15px 0;
+  text-align:center;
+}
+
+.hidden { display:none!important; }
+
+.winner {
+  text-align:center;
+  padding:40px 15px;
+}
+
+.winner .cup { font-size:70px; }
+
+.winner h2 {
+  font-size:40px;
+  color:var(--gold2);
+}
+
+.muted { color:var(--muted); }
+
+footer {
+  text-align:center;
+  color:var(--muted);
+  font-size:12px;
+  margin:25px 0;
+}
+
+@media(max-width:760px) {
+  .grid { grid-template-columns:1fr; }
+  .answers { grid-template-columns:1fr; }
+  .shell { padding:14px; }
+  .stats { grid-template-columns:1fr 1fr; }
+  h1 { font-size:24px; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="shell">
+
+<header>
+  <div class="brand">
+    <div class="moon">☾</div>
+    <div>
+      <h1>مسابقة رمضان</h1>
+      <div class="sub">ZZX • أجواء كحلية وذهبية</div>
+    </div>
+  </div>
+  <div class="pill">مسابقة رمضان 🏮</div>
+</header>
+
+<nav class="tabs">
+  <button class="tab active" data-view="tv">شاشة العرض</button>
+  <button class="tab" data-view="host">لوحة المقدم</button>
+  <button class="tab" data-view="team1">الفريق الأول</button>
+  <button class="tab" data-view="team2">الفريق الثاني</button>
+</nav>
+
+<section id="tvView">
+  <div class="grid">
+
+    <main class="card">
+      <div class="teamline">
+        <span class="pill" id="roundLabel">جاهزون؟</span>
+        <span class="pill">رمضان يجمعنا</span>
+      </div>
+
+      <div class="question" id="tvQuestion">
+        أهلاً بكم في مسابقة رمضان!
+      </div>
+
+      <div class="answers" id="tvAnswers"></div>
+
+      <div class="notice hidden" id="lastNotice">
+        تبقّت ثلاثة أسئلة فقط! اقتربنا من النهاية.
+      </div>
+
+      <div class="controls">
+        <button class="btn primary" id="showAnswerBtn">إظهار الإجابة</button>
+        <button class="btn" id="nextBtn">السؤال التالي</button>
+      </div>
+
+      <p class="muted" id="feedback">
+        بانتظار بدء المسابقة.
+      </p>
+    </main>
+
+    <aside class="card">
+      <h2>نتائج الفريقين</h2>
+
+      <div class="team">
+        <div class="teamline">
+          <strong id="tvTeam1Name">الفريق الأول</strong>
+          <strong id="tvTeam1Score">0 ريال</strong>
+        </div>
+      </div>
+
+      <div class="team">
+        <div class="teamline">
+          <strong id="tvTeam2Name">الفريق الثاني</strong>
+          <strong id="tvTeam2Score">0 ريال</strong>
+        </div>
+      </div>
+
+      <h2>الميزانية</h2>
+
+      <div class="stats">
+        <div class="stat">
+          <small>الإجمالي</small>
+          <strong id="totalBudget">5000</strong>
+        </div>
+        <div class="stat">
+          <small>المصروف</small>
+          <strong id="spentBudget">0</strong>
+        </div>
+        <div class="stat">
+          <small>المتبقي</small>
+          <strong id="remainingBudget">5000</strong>
+        </div>
+      </div>
+    </aside>
+
+  </div>
+</section>
+
+<section id="hostView" class="hidden">
+  <div class="grid">
+
+    <main class="card">
+      <h2>لوحة تحكم المقدم</h2>
+
+      <div class="stats">
+        <div class="stat">
+          <small>الميزانية</small>
+          <strong id="hostTotal">5000</strong>
+        </div>
+        <div class="stat">
+          <small>المصروف</small>
+          <strong id="hostSpent">0</strong>
+        </div>
+        <div class="stat">
+          <small>المتبقي</small>
+          <strong id="hostRemaining">5000</strong>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>الميزانية بالريال</label>
+        <input id="budgetInput" type="number" min="1" value="5000">
+      </div>
+
+      <div class="field">
+        <label>اسم الفريق الأول</label>
+        <input id="team1Input" value="الفريق الأول">
+      </div>
+
+      <div class="field">
+        <label>اسم الفريق الثاني</label>
+        <input id="team2Input" value="الفريق الثاني">
+      </div>
+
+      <div class="field">
+        <label>قيمة الجائزة</label>
+        <input id="prizeInput" type="number" min="1" value="100">
+      </div>
+
+      <div class="controls">
+        <button class="btn primary" id="startBtn">
+          بدء المسابقة
+        </button>
+
+        <button class="btn" id="award1Btn">
+          جائزة الفريق الأول
+        </button>
+
+        <button class="btn" id="award2Btn">
+          جائزة الفريق الثاني
+        </button>
+
+        <button class="btn" id="resetBtn">
+          إعادة ضبط
+        </button>
+      </div>
+
+    </main>
+
+    <aside class="card">
+      <h2>بنك الأسئلة</h2>
+      <div id="questionAdmin"></div>
+    </aside>
+
+  </div>
+</section>
+
+<section id="team1View" class="hidden">
+  <div class="card">
+    <h2 id="team1Heading">الفريق الأول</h2>
+    <p>واجهة الفريق الأول.</p>
+    <div class="pill" id="team1TeamScore">الرصيد: 0 ريال</div>
+  </div>
+</section>
+
+<section id="team2View" class="hidden">
+  <div class="card">
+    <h2 id="team2Heading">الفريق الثاني</h2>
+    <p>واجهة الفريق الثاني.</p>
+    <div class="pill" id="team2TeamScore">الرصيد: 0 ريال</div>
+  </div>
+</section>
+
+<section id="endView" class="hidden">
+  <div class="card winner">
+    <div class="cup">🏆</div>
+    <h2>انتهت المسابقة!</h2>
+    <div class="champ" id="winnerName"></div>
+    <p id="winnerDetails"></p>
+    <button class="btn primary" id="backBtn">
+      العودة لشاشة العرض
+    </button>
+  </div>
+</section>
+
+<footer>
+  ZZX • مسابقة رمضان
+</footer>
+
+</div>
+
+<script>
+const questions = [
+  {
+    q:"ما عاصمة المملكة العربية السعودية؟",
+    a:["جدة","الرياض","مكة المكرمة","الدمام"],
+    correct:1
+  },
+  {
+    q:"كم عدد أيام الأسبوع؟",
+    a:["خمسة","ستة","سبعة","ثمانية"],
+    correct:2
+  },
+  {
+    q:"ما الكوكب المعروف بالكوكب الأحمر؟",
+    a:["الزهرة","المريخ","عطارد","زحل"],
+    correct:1
+  },
+  {
+    q:"ما الشهر الذي يصوم فيه المسلمون؟",
+    a:["شعبان","شوال","رمضان","محرم"],
+    correct:2
+  },
+  {
+    q:"كم عدد أركان الإسلام؟",
+    a:["ثلاثة","أربعة","خمسة","ستة"],
+    correct:2
+  },
+  {
+    q:"ما أكبر محيط على الأرض؟",
+    a:["الأطلسي","الهندي","الهادئ","المتجمد"],
+    correct:2
+  }
+];
+
+const state = {
+  index:-1,
+  total:5000,
+  spent:0,
+  prize:100,
+  scores:[0,0],
+  names:["الفريق الأول","الفريق الثاني"],
+  started:false,
+  ended:false
+};
+
+const $ = id => document.getElementById(id);
+
+const money = n => n.toLocaleString("ar-SA")+" ريال";
+
+function setView(view) {
+  ["tv","host","team1","team2"].forEach(v => {
+    $(v+"View").classList.toggle("hidden",v!==view);
+  });
+
+  $("endView").classList.add("hidden");
+
+  document.querySelectorAll(".tab").forEach(b => {
+    b.classList.toggle("active",b.dataset.view===view);
+  });
+
+  render();
+}
+
+document.querySelectorAll(".tab").forEach(b => {
+  b.addEventListener("click",()=>setView(b.dataset.view));
+});
+
+function render() {
+  const remaining=Math.max(0,state.total-state.spent);
+
+  $("totalBudget").textContent=state.total;
+  $("spentBudget").textContent=state.spent;
+  $("remainingBudget").textContent=remaining;
+
+  $("hostTotal").textContent=state.total;
+  $("hostSpent").textContent=state.spent;
+  $("hostRemaining").textContent=remaining;
+
+  $("tvTeam1Name").textContent=state.names[0];
+  $("tvTeam2Name").textContent=state.names[1];
+
+  $("tvTeam1Score").textContent=money(state.scores[0]);
+  $("tvTeam2Score").textContent=money(state.scores[1]);
+
+  $("team1Heading").textContent=state.names[0];
+  $("team2Heading").textContent=state.names[1];
+
+  $("team1TeamScore").textContent="الرصيد: "+money(state.scores[0]);
+  $("team2TeamScore").textContent="الرصيد: "+money(state.scores[1]);
+
+  $("lastNotice").classList.toggle(
+    "hidden",
+    state.index<0 || questions.length-state.index>3
+  );
+
+  if(state.index<0) {
+    $("tvQuestion").textContent="أهلاً بكم في مسابقة رمضان!";
+    $("roundLabel").textContent="جاهزون؟";
+    $("tvAnswers").innerHTML="";
+    $("feedback").textContent="ابدأ المسابقة من لوحة المقدم.";
+  } else if(state.index<questions.length) {
+    const q=questions[state.index];
+
+    $("tvQuestion").textContent=q.q;
+    $("roundLabel").textContent=
+      "السؤال "+(state.index+1)+" من "+questions.length;
+
+    $("tvAnswers").innerHTML=q.a.map((a,i)=>
+      `<button class="answer" data-answer="${i}">
+        ${i+1}. ${a}
+      </button>`
+    ).join("");
+
+    $("tvAnswers").querySelectorAll("button").forEach(btn => {
+      btn.addEventListener("click",()=>chooseAnswer(Number(btn.dataset.answer)));
+    });
+  }
+
+  $("questionAdmin").innerHTML=questions.map((q,i)=>
+    `<div class="team">
+      <strong>السؤال ${i+1}</strong>
+      <div class="muted">${q.q}</div>
+    </div>`
+  ).join("");
+
+  $("nextBtn").disabled=!state.started || state.ended;
+  $("showAnswerBtn").disabled=state.index<0;
+}
+
+function chooseAnswer(i) {
+  if(state.index<0 || state.index>=questions.length) return;
+
+  const q=questions[state.index];
+
+  $("tvAnswers").querySelectorAll("button").forEach((b,n)=>{
+    b.classList.toggle("correct",n===q.correct);
+    b.classList.toggle("wrong",n===i && i!==q.correct);
+  });
+
+  $("feedback").textContent=i===q.correct
+    ?"إجابة صحيحة!"
+    :"إجابة غير صحيحة.";
+}
+
+$("showAnswerBtn").addEventListener("click",()=>{
+  if(state.index>=0) chooseAnswer(questions[state.index].correct);
+});
+
+$("nextBtn").addEventListener("click",()=>{
+  if(state.spent>=state.total || state.index+1>=questions.length) {
+    finish();
+    return;
+  }
+
+  state.index++;
+  render();
+});
+
+$("startBtn").addEventListener("click",()=>{
+  state.total=Math.max(1,Number($("budgetInput").value)||5000);
+
+  state.names=[
+    $("team1Input").value.trim()||"الفريق الأول",
+    $("team2Input").value.trim()||"الفريق الثاني"
+  ];
+
+  state.prize=Math.max(1,Number($("prizeInput").value)||100);
+  state.spent=0;
+  state.scores=[0,0];
+  state.index=-1;
+  state.started=true;
+  state.ended=false;
+
+  setView("tv");
+});
+
+function award(team) {
+  if(!state.started) {
+    alert("ابدأ المسابقة أولاً.");
+    return;
+  }
+
+  const value=Math.max(1,Number($("prizeInput").value)||100);
+  const remaining=state.total-state.spent;
+
+  if(value>remaining) {
+    alert("المبلغ المتبقي أقل من قيمة الجائزة.");
+    return;
+  }
+
+  state.prize=value;
+  state.spent+=value;
+  state.scores[team]+=value;
+
+  render();
+
+  if(state.spent>=state.total) finish();
+}
+
+$("award1Btn").addEventListener("click",()=>award(0));
+$("award2Btn").addEventListener("click",()=>award(1));
+
+function finish() {
+  state.ended=true;
+
+  ["tvView","hostView","team1View","team2View"].forEach(id=>{
+    $(id).classList.add("hidden");
+  });
+
+  $("endView").classList.remove("hidden");
+
+  const winner=
+    state.scores[0]===state.scores[1]
+    ?"تعادل بين الفريقين"
+    :state.scores[0]>state.scores[1]
+    ?state.names[0]
+    :state.names[1];
+
+  $("winnerName").textContent=winner;
+
+  $("winnerDetails").textContent=
+    state.names[0]+": "+money(state.scores[0])+
+    " — "+
+    state.names[1]+": "+money(state.scores[1]);
+}
+
+$("backBtn").addEventListener("click",()=>setView("tv"));
+
+$("resetBtn").addEventListener("click",()=>{
+  if(!confirm("هل تريد إعادة ضبط المسابقة؟")) return;
+
+  state.index=-1;
+  state.total=5000;
+  state.spent=0;
+  state.prize=100;
+  state.scores=[0,0];
+  state.started=false;
+  state.ended=false;
+
+  $("budgetInput").value=5000;
+  $("prizeInput").value=100;
+
+  setView("host");
+});
+
+render();
+</script>
+
+</body>
+</html>
