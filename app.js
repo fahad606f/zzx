@@ -40,3 +40,182 @@ if(state.title==='ليالي الهلال')state.title='مسابقة أبو بس
 const bc=new BroadcastChannel('ramadan-'+room);bc.onmessage=e=>receiveState(e.data);if(isStage){lastSoundCueId=state.soundCue?.id||null;document.querySelector('#stage-view').addEventListener('pointerdown',()=>{stageAudioUnlocked=true;syncStageAudio()},{once:true});$('#stage-audio-enable').onclick=()=>{stageAudioUnlocked=true;playStageCue('question');$('#stage-audio-enable').classList.add('hidden');syncStageAudio()}}
 syncStatus('جارٍ الاتصال بخدمة المزامنة…');
 import('https://esm.sh/@supabase/supabase-js@2').then(({createClient})=>{supa=createClient(sbUrl,sbKey);supa.channel('room-'+room).on('postgres_changes',{event:'*',schema:'public',table:'ramadan_rooms',filter:'room_id=eq.'+room},p=>{if(p.new?.payload){receiveState(p.new.payload);try{localStorage.setItem('ramadan_state',JSON.stringify(state))}catch{};render()}}).subscribe((status,error)=>{if(status==='SUBSCRIBED')syncStatus('المزامنة الحية متصلة · الغرفة '+room);else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED')syncStatus('تعذر الاتصال الحي: '+(error?.message||status))});supa.from('ramadan_rooms').select('payload').eq('room_id',room).maybeSingle().then(({data,error})=>{if(error)syncStatus('تعذر قراءة الجولة: '+error.message);else if(data?.payload){state=mergeIncoming(data.payload);try{localStorage.setItem('ramadan_state',JSON.stringify(state))}catch{};render();syncStatus('تم تحميل الجولة · المزامنة متصلة')}else syncStatus('الخدمة متصلة · ابدأ الجولة من لوحة التحكم')}).catch(e=>syncStatus('تعذر قراءة الجولة: '+e.message))}).catch(e=>syncStatus('تعذر تحميل خدمة المزامنة: '+e.message));
+
+// One exact budget covers the selected questions and all five fast questions.
+function allocateCombinedBudget(mainQuestions,total,min){
+  const all=[...mainQuestions,...fastQuestions.map(q=>({...q,difficulty:'صعب'}))];
+  const weights=all.map(q=>q.difficulty==='سهل'?1:q.difficulty==='متوسط'?2:3);
+  const base=Math.ceil(min/5),units=Math.round(total/5),extra=units-base*all.length,sum=weights.reduce((a,b)=>a+b,0);
+  const shares=weights.map(w=>extra*w/sum),floors=shares.map(Math.floor);let left=extra-floors.reduce((a,b)=>a+b,0);
+  shares.map((x,i)=>({i,frac:x-floors[i]})).sort((a,b)=>b.frac-a.frac||a.i-b.i).slice(0,left).forEach(x=>floors[x.i]++);
+  return floors.map(x=>(base+x)*5);
+}
+const originalStartGame=$('#start-game').onclick;
+$('#start-game').onclick=()=>{
+  const total=Number($('#prize-total').value),min=Number($('#prize-min').value)||0,count=selected.size+5;
+  if(!Number.isFinite(total)||total%5!==0){notify('إجمالي الميزانية يجب أن يكون من مضاعفات ٥ ريالات');return}
+  if(total<Math.ceil(min/5)*5*count){notify(`الميزانية لا تكفي للحد الأدنى لـ ${fa(count)} سؤالاً، منها خمسة سريعة`);return}
+  originalStartGame();
+  if(state.status!=='playing')return;
+  const allPayouts=allocateCombinedBudget(state.questions,total,min),mainCount=state.questions.length;
+  state.prizeBudget=total;state.mainQuestionCount=mainCount;state.prizes=allPayouts.slice(0,mainCount);state.fastPrizes=allPayouts.slice(mainCount);state.resultType='';state.result='';persist();
+};
+
+function budgetLeft(){return Math.max(0,(Number(state.prizeBudget)||0)-(Number(state.cashA)||0)-(Number(state.cashB)||0))}
+function remainingCount(){return state.status==='fast'?Math.max(0,5-(Number(state.fastIndex)||0)):Math.max(0,(Number(state.mainQuestionCount)||state.questions.length)-(Number(state.round)||0))}
+function roundNotice(left){return left===1?'السؤال الأخير':left===2?'باقي سؤالان':left===3?'باقي ثلاثة أسئلة':''}
+const renderWithBudget=render;
+render=()=>{
+  renderWithBudget();
+  const budget=Number(state.prizeBudget)||0,left=budgetLeft(),used=Math.max(0,budget-left),mainCount=Number(state.mainQuestionCount)||state.questions.length;
+  $('#prize-progress').textContent=budget?`المتبقي ${fa(left)} ريال من ${fa(budget)} · صُرف ${fa(used)} ريال · ${fa(mainCount)} أساسي + ٥ سريعة`:'سيُوزّع الإجمالي بدقة على الأسئلة الأساسية والخمسة السريعة';
+  $('#allocation-label').textContent=budget?`توزيع دقيق · ${fa(budget)} ريال على ${fa(mainCount+5)} سؤالاً`:`يشمل أسئلة الجولة الأساسية والخمسة السريعة`;
+  const leftQuestions=remainingCount(),notice=roundNotice(leftQuestions);
+  if(notice&&state.questionVisible&&state.status==='playing')$('#stage-round').textContent=`${notice} · من ${fa(mainCount)}`;
+  else if(notice&&state.fastQuestionVisible&&state.status==='fast')$('#stage-round').textContent=`${notice} · فقرة أسرع إجابة`;
+  $('#stage-round').style.color=notice?'#fff0a8':'';$('#stage-round').style.borderColor=notice?'#f2d36f':'';
+  const isFast=state.status==='fast',current=isFast?fastQuestions[state.fastIndex%fastQuestions.length]:state.questions[state.round],prize=isFast?(state.fastPrizes?.[state.fastIndex]||0):state.prizes[state.round];
+  $('#stage-prize').innerHTML='جائزة السؤال <b>'+(current&&prize?fa(prize)+' ريال':'—')+'</b>';
+  $('#active-prize').textContent=current&&prize?`${fa(prize)} ريال`:'—';
+};
+
+let resultAdvanceTimer=null,lastRoundNotice='';
+function scheduleResultAdvance(){clearTimeout(resultAdvanceTimer);resultAdvanceTimer=setTimeout(()=>{if(state.resultType==='correct'||state.resultType==='wrong')$('#next-question').click()},4200)}
+function announceRound(){const left=remainingCount(),notice=roundNotice(left);if(!notice)return;const key=`${state.status}-${state.status==='fast'?state.fastIndex:state.round}-${notice}`;if(key===lastRoundNotice)return;lastRoundNotice=key;notify(notice);}
+const originalNextQuestion=$('#next-question').onclick;
+$('#next-question').onclick=()=>{clearTimeout(resultAdvanceTimer);originalNextQuestion();announceRound();render()};
+for(const id of ['award-a','award-b','wrong-answer']){const old=$('#'+id).onclick;$('#'+id).onclick=()=>{clearTimeout(resultAdvanceTimer);old();if(state.resultType==='correct'||state.resultType==='wrong')scheduleResultAdvance()}}
+const originalFastOpen=$('#fast-open').onclick;
+$('#fast-open').onclick=()=>{originalFastOpen();announceRound();render()};
+$('#fast-correct').onclick=()=>{
+  if(!state.fastOwner){notify('ما فيه فريق أخذ الأولوية');return}
+  const prize=Math.max(0,(state.fastPrizes?.[state.fastIndex]||0)-(state.fastOptionsEnabled?state.fastPrizeDiscount:0));
+  if(state.fastOwner===state.teamA){state.scoreA+=100;state.cashA+=prize}else{state.scoreB+=100;state.cashB+=prize}
+  state.answerVisible=true;state.fastOpen=false;state.resultType='correct';state.resultPoints=100;state.resultCash=prize;state.result=`إجابة صحيحة! +١٠٠ نقطة · +${fa(prize)} ريال`;
+  if(fastTimerId){clearInterval(fastTimerId);fastTimerId=null}sound('correct');persist();
+};
+
+// Fast round uses the same combined budget allocation but its own five entries.
+const previousFastNext=$('#fast-next').onclick;
+$('#fast-next').onclick=()=>{clearTimeout(resultAdvanceTimer);previousFastNext()};
+
+// Keep the countdown and result sounds on the TV display only.
+let tickAudioTimer=null,suspenseOsc=[];
+function audioTone(freq,duration,volume=.04,type='sine',when=0){if(!audioCtx||!stageAudioUnlocked)return;const now=audioCtx.currentTime+when,o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.setValueAtTime(freq,now);g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(volume,now+.015);g.gain.exponentialRampToValueAtTime(.0001,now+duration);o.connect(g).connect(audioCtx.destination);o.start(now);o.stop(now+duration+.03)}
+function clockTick(){if(!audioCtx||!stageAudioUnlocked)return;const now=audioCtx.currentTime;audioTone(145,.045,.11,'square');audioTone(78,.065,.07,'triangle',.025);}
+function applause(){if(!audioCtx||!stageAudioUnlocked)return;const length=Math.floor(audioCtx.sampleRate*2.8),buffer=audioCtx.createBuffer(1,length,audioCtx.sampleRate),data=buffer.getChannelData(0);for(let i=0;i<length;i++){const envelope=Math.sin(Math.PI*i/length)*(.38+Math.random()*.62);data[i]=(Math.random()*2-1)*envelope}const src=audioCtx.createBufferSource(),filter=audioCtx.createBiquadFilter(),gain=audioCtx.createGain();src.buffer=buffer;filter.type='highpass';filter.frequency.value=700;gain.gain.value=.32;src.connect(filter).connect(gain).connect(audioCtx.destination);src.start()}
+playStageCue=function(kind){if(!isStage||!stageAudioUnlocked)return;audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();if(kind==='question'){audioTone(392,.22,.05,'sine');audioTone(523,.3,.07,'sine',.12);audioTone(784,.55,.085,'triangle',.24);return}if(kind==='correct'){[523,659,784,1046].forEach((n,i)=>audioTone(n,.42,.08,'triangle',i*.11));applause();return}if(kind==='wrong'){audioTone(370,.28,.09,'sawtooth');audioTone(247,.42,.1,'sawtooth',.24);audioTone(165,.58,.1,'triangle',.48);return}if(kind==='final'){[392,523,659,784,1046].forEach((n,i)=>audioTone(n,.5,.085,'triangle',i*.13));applause()}};
+syncStageAudio=function(){if(!isStage)return;const active=stageAudioUnlocked&&state.status==='playing'&&state.questionVisible&&state.timerRunning;if(active&&!tickAudioTimer){audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();const low=audioCtx.createOscillator(),gain=audioCtx.createGain();low.type='sine';low.frequency.value=52;gain.gain.value=.018;low.connect(gain).connect(audioCtx.destination);low.start();suspenseOsc=[low,gain];clockTick();tickAudioTimer=setInterval(clockTick,1000)}else if(!active&&tickAudioTimer){clearInterval(tickAudioTimer);tickAudioTimer=null;suspenseOsc[0]?.stop();suspenseOsc=[]}};
+
+// A result stays up briefly, then the next question is revealed automatically.
+const oldTimerToggle=$('#timer-toggle').onclick;
+$('#timer-toggle').onclick=()=>{
+  if(timerId){stopTimer();persist();return}
+  if(!state.questionVisible){notify('اعرض السؤال أولاً');return}
+  state.timerRunning=true;persist();timerId=setInterval(()=>{state.remaining--;if(state.remaining<=0){state.remaining=0;stopTimer();state.result='انتهى الوقت';state.resultType='wrong';state.resultPoints=0;state.resultCash=0;sound('wrong');scheduleResultAdvance()}persist()},1000);render();
+};
+render();
+
+function finishCompetition(){
+  if(timerId){clearInterval(timerId);timerId=null}if(fastTimerId){clearInterval(fastTimerId);fastTimerId=null}clearTimeout(resultAdvanceTimer);
+  state.status='finished';state.questionVisible=false;state.timerRunning=false;state.stageIntro=false;state.result='';state.resultType='';sound('final');persist();render();
+}
+function finalMemberNames(value){const names=String(value||'').split(/[،,]/).map(x=>x.trim()).filter(Boolean);return [names[0]||'العضو الأول',names[1]||'العضو الثاني']}
+function moneyText(value){return new Intl.NumberFormat('ar-SA',{maximumFractionDigits:2}).format(Number(value)||0)+' ريال'}
+function fillFinalCard(id,rank,team,members,score,cash){
+  const card=$('#'+id);card.replaceChildren();const place=document.createElement('div');place.className='final-place';place.textContent=rank;const title=document.createElement('h3');title.textContent=team;const playerLine=document.createElement('p');playerLine.className='final-members';playerLine.textContent=finalMemberNames(members).join(' · ');const points=document.createElement('strong');points.className='final-score';points.textContent=fa(score)+' نقطة';const total=document.createElement('div');total.className='final-total';total.textContent='إجمالي الجائزة: '+moneyText(cash);const split=document.createElement('div');split.className='final-split';for(const name of finalMemberNames(members)){const row=document.createElement('span'),label=document.createElement('span'),amount=document.createElement('b');label.textContent=name+' · ٥٠٪';amount.textContent=moneyText(cash/2);row.append(label,amount);split.append(row)}card.append(place,title,playerLine,points,total,split)
+}
+function renderFinishScreen(){
+  const done=state.status==='finished',final=$('#stage-final'),question=$('.stage-question'),scores=$('.stage-scores');
+  final.classList.toggle('hidden',!done);question.classList.toggle('hidden',done);scores.classList.toggle('hidden',done);
+  if(!done)return;
+  const tie=state.scoreA===state.scoreB,aFirst=state.scoreA>=state.scoreB;
+  fillFinalCard('final-first',tie?'تعادل · المركز الأول':'المركز الأول',aFirst?state.teamA:state.teamB,aFirst?state.membersA:state.membersB,aFirst?state.scoreA:state.scoreB,aFirst?state.cashA:state.cashB);
+  fillFinalCard('final-second',tie?'تعادل · المركز الثاني':'المركز الثاني',aFirst?state.teamB:state.teamA,aFirst?state.membersB:state.membersA,aFirst?state.scoreB:state.scoreA,aFirst?state.cashB:state.cashA);
+  $('#stage-final-budget').textContent='إجمالي ميزانية المسابقة: '+moneyText(state.prizeBudget||0);
+  $('#stage-round').textContent='ختام المسابقة';
+}
+const beforeFinishRender=render;
+render=()=>{beforeFinishRender();renderFinishScreen();const timer=$('#stage-timer');if(!timer.dataset.placed){$('.stage-category').after(timer);timer.dataset.placed='1'}const show=state.status==='playing'&&state.questionVisible&&state.timerRunning||state.status==='fast'&&!!state.fastOwner&&state.fastRemaining>0;timer.textContent=show?fa(state.status==='fast'?state.fastRemaining:state.remaining):'';timer.classList.toggle('timer-live',!!show)};
+const beforeBudgetNext=$('#next-question').onclick;
+$('#next-question').onclick=()=>{if((Number(state.prizeBudget)||0)>0&&budgetLeft()<=0){finishCompetition();return}beforeBudgetNext()};
+const beforeFastNext=$('#fast-next').onclick;
+$('#fast-next').onclick=()=>{clearTimeout(resultAdvanceTimer);beforeFastNext();if((Number(state.prizeBudget)||0)>0&&budgetLeft()<=0)finishCompetition()};
+scheduleResultAdvance=function(){clearTimeout(resultAdvanceTimer);resultAdvanceTimer=setTimeout(()=>{if(state.resultType==='correct'||state.resultType==='wrong'){if(state.status==='fast')$('#fast-next').click();else $('#next-question').click()}},4200)};
+const beforeFastWrong=$('#fast-wrong').onclick;
+$('#fast-wrong').onclick=()=>{clearTimeout(resultAdvanceTimer);beforeFastWrong();if(state.resultType==='wrong')scheduleResultAdvance()};
+
+// Keep the fast answer controls together in one compact decision panel.
+const fastActionRow=$('.fast-stage .host-actions'),fastCorrectButton=$('#fast-correct'),fastWrongButton=$('#fast-wrong'),fastNextButton=$('#fast-next');
+if(fastActionRow&&fastCorrectButton&&fastWrongButton&&fastNextButton){const box=document.createElement('div');box.className='fast-adjudication';const label=document.createElement('span');label.className='fast-adjudication-label';label.textContent='اعتماد نتيجة السؤال';box.append(label);const choices=document.createElement('div');choices.className='fast-adjudication-choices';choices.append(fastCorrectButton,fastWrongButton);box.append(choices,fastNextButton);fastActionRow.replaceChildren(box)}
+
+const answerTimeInput=$('#answer-time');answerTimeInput.min='5';answerTimeInput.max='30';answerTimeInput.step='1';
+const originalBoundStart=$('#start-game').onclick;
+$('#start-game').onclick=()=>{const seconds=Math.min(30,Math.max(5,Number(answerTimeInput.value)||20));answerTimeInput.value=seconds;originalBoundStart();if(state.status==='playing'){state.answerTime=seconds;state.remaining=seconds;persist()}};
+render();
+
+// Reveal the first question before advancing, and clear feedback on every reveal.
+$('#next-question').onclick=()=>{
+  clearTimeout(resultAdvanceTimer);clearTimeout(introTimer);
+  if(state.status!=='playing'||!state.questions.length)return;
+  if((Number(state.prizeBudget)||0)>0&&budgetLeft()<=0){finishCompetition();return}
+  stopTimer();
+  if(state.questionVisible){
+    const current=state.questions[state.round];
+    if(current&&!state.usedQuestionIds.includes(current.id)){
+      state.usedQuestionIds.push(current.id);
+      if(!state.answerVisible)state.replacementPrizes.push(state.prizes[state.round]||0);
+    }
+    if(state.round+1<state.questions.length)state.round++;
+    else if(state.replacementPrizes.length){
+      const seen=new Set([...state.usedQuestionIds,...state.questions.map(q=>q.id)]);
+      const pool=QUESTIONS.filter(q=>!seen.has(q.id));
+      if(!pool.length){finishCompetition();return}
+      state.questions.push(pool[Math.floor(Math.random()*pool.length)]);
+      state.prizes.push(state.replacementPrizes.shift());state.round=state.questions.length-1;
+    }else{finishCompetition();return}
+  }
+  state.questionVisible=true;state.answerVisible=false;state.result='';state.resultType='';state.resultPoints=0;state.resultCash=0;
+  state.remaining=state.answerTime;state.timerRunning=false;state.stageIntro=true;
+  sound('question');persist();announceRound();
+  introTimer=setTimeout(()=>{state.stageIntro=false;persist()},4500);
+};
+$('#fast-start').onclick=startFastRound;
+for(const id of ['award-a','award-b','wrong-answer','fast-correct','fast-wrong']){
+  const action=$('#'+id).onclick;
+  $('#'+id).onclick=()=>{if(state.resultType==='correct'||state.resultType==='wrong'){notify('تم تسجيل النتيجة بالفعل');return}action()};
+}
+const checkedStart=$('#start-game').onclick;
+$('#start-game').onclick=()=>{if(selected.size!==Number($('#question-count').value)){notify('اختر العدد المحدد من الأسئلة أولاً');return}clearTimeout(resultAdvanceTimer);checkedStart()};
+
+const awardFastResult=$('#fast-correct').onclick;
+$('#fast-correct').onclick=()=>{awardFastResult();if(state.status==='fast'&&state.resultType==='correct')scheduleResultAdvance()};
+
+// Short, overlapping claps give the celebration a crowd sound.
+applause=function(){
+  if(!audioCtx||!stageAudioUnlocked)return;
+  const rate=audioCtx.sampleRate,length=Math.floor(rate*3),buffer=audioCtx.createBuffer(1,length,rate),samples=buffer.getChannelData(0);
+  for(let clap=0;clap<150;clap++){
+    const start=Math.floor(Math.random()*rate*2.45),duration=Math.floor(rate*(.025+Math.random()*.055)),strength=.12+Math.random()*.25;
+    for(let j=0;j<duration&&start+j<length;j++)samples[start+j]+=(Math.random()*2-1)*Math.exp(-5*j/duration)*strength;
+  }
+  const source=audioCtx.createBufferSource(),filter=audioCtx.createBiquadFilter(),gain=audioCtx.createGain();
+  source.buffer=buffer;filter.type='highpass';filter.frequency.value=750;gain.gain.value=.65;
+  source.connect(filter).connect(gain).connect(audioCtx.destination);source.start();
+};
+let suspenseBeat=0;
+clockTick=function(){
+  audioTone(150,.045,.10,'square');audioTone(82,.07,.06,'triangle',.025);
+  const notes=[110,98,110,123];audioTone(notes[suspenseBeat++%notes.length],.78,.025,'triangle',.06);
+};
+syncStageAudio=function(){
+  if(!isStage)return;
+  const active=stageAudioUnlocked&&((state.status==='playing'&&state.questionVisible&&state.timerRunning)||(state.status==='fast'&&!!state.fastOwner&&state.fastRemaining>0));
+  if(active&&!tickAudioTimer){
+    audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();
+    const low=audioCtx.createOscillator(),gain=audioCtx.createGain();low.type='sine';low.frequency.value=58;gain.gain.value=.018;
+    low.connect(gain).connect(audioCtx.destination);low.start();suspenseOsc=[low,gain];suspenseBeat=0;clockTick();tickAudioTimer=setInterval(clockTick,1000);
+  }else if(!active&&tickAudioTimer){
+    clearInterval(tickAudioTimer);tickAudioTimer=null;suspenseOsc[0]?.stop();suspenseOsc=[];
+  }
+};
