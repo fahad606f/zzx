@@ -390,4 +390,245 @@ render=()=>{
 };
 render();
 
+// A main-round advance must carry a fresh host action across all displays.
+const mergeBeforeManualFlow=mergeIncoming;
+mergeIncoming=function(incoming){
+  if(!incoming)return state;
+  if(state.mainFlowVersion===1&&state.status==='playing'&&incoming.status==='playing'){
+    if(incoming.mainFlowVersion!==1)return state;
+    if(incoming.mainFlowSession===state.mainFlowSession){
+      if(incoming.round>state.round&&incoming.mainAdvanceId===state.mainAdvanceId)return state;
+      if(incoming.mainAdvanceSerial<state.mainAdvanceSerial)return state;
+      if(incoming.mainAdvanceId===state.mainAdvanceId&&state.resultType&&!incoming.resultType)return state;
+    }
+  }
+  return mergeBeforeManualFlow(incoming);
+};
+const startManualGame=$('#start-game').onclick;
+$('#start-game').onclick=()=>{
+  if(selected.size!==Number($('#question-count').value)){startManualGame();return}
+  state.mainFlowVersion=1;state.mainFlowSession=String(Date.now())+'-'+Math.random();
+  state.mainAdvanceSerial=0;state.mainAdvanceId='';startManualGame();
+  if(state.status==='playing')persist();
+};
+const advanceManual=$('#next-question').onclick;
+$('#next-question').onclick=event=>{
+  if(!event?.isTrusted||state.status!=='playing')return;
+  state.mainFlowVersion=1;state.mainFlowSession=state.mainFlowSession||String(Date.now());
+  state.mainAdvanceSerial=(Number(state.mainAdvanceSerial)||0)+1;
+  state.mainAdvanceId=String(Date.now())+'-'+Math.random();
+  advanceManual();persist();
+};
+for(const id of ['award-a','award-b','wrong-answer']){
+  const action=$('#'+id).onclick;
+  $('#'+id).onclick=event=>{
+    if(state.status!=='playing'||state.resultType)return;
+    clearTimeout(introTimer);clearTimeout(resultAdvanceTimer);state.stageIntro=false;
+    state.mainFlowVersion=1;state.mainFlowSession=state.mainFlowSession||String(Date.now());
+    state.mainAdvanceSerial=Number(state.mainAdvanceSerial)||0;
+    action(event);persist();
+  };
+}
+
+// Fast round: first answer, host review, then a separate chance for the opponent.
+const hostDevice=!isStage&&!joinTeam;
+function clearFastClock(){if(fastTimerId){clearInterval(fastTimerId);fastTimerId=null}}
+function fastSide(name){return name===state.teamA?'a':name===state.teamB?'b':''}
+function fastHelpState(){
+  state.fastHelpUsed=state.fastHelpUsed||{a:[false,false,false],b:[false,false,false]};
+  state.fastRemoved=state.fastRemoved||{a:[],b:[]};
+  return state.fastHelpUsed;
+}
+function resetFastQuestionHelp(){state.fastRemoved={a:[],b:[]};state.fastShownBy={a:false,b:false};state.fastOptionsEnabled=false;state.fastPrizeDiscount=0}
+function beginFastAnswer(side,phase){
+  clearFastClock();state.fastPhase=phase;state.fastOwner=side==='a'?state.teamA:state.teamB;
+  state.fastOptionsEnabled=!!state.fastShownBy?.[side];
+  state.fastPrizeDiscount=state.fastOptionsEnabled?(Number(state.fastOptionCost)||0):0;
+  state.fastOpen=false;state.fastRemaining=state.fastTime;
+  state.fastDeadline=Date.now()+state.fastTime*1000;state.fastQuestionVisible=true;
+  state.result='';state.resultType='';state.resultTeam='';state.answerVisible=false;
+  sound('priority');persist();
+}
+async function claimFastPriority(side){
+  if(state.status!=='fast'||!state.fastOpen||state.fastOwner||state.fastPhase!=='open')return;
+  const owner=side==='a'?state.teamA:state.teamB;
+  const claimed={...state,fastOwner:owner,fastOpen:false,fastPhase:'first',fastRemaining:state.fastTime,
+    fastDeadline:Date.now()+state.fastTime*1000,soundCue:{kind:'priority',id:String(Date.now())+'-'+Math.random()}};
+  claimed._updatedAt=Date.now();
+  if(supa){
+    const {data,error}=await supa.from('ramadan_rooms').update({payload:claimed}).eq('room_id',room)
+      .contains('payload',{fastOpen:true,fastOwner:'',fastToken:state.fastToken}).select('room_id');
+    if(error){notify('تعذر طلب الأولوية، حاول مجدداً');return}
+    if(!data?.length){notify('الفريق الآخر سبقك للأولوية');return}
+  }
+  state=claimed;persist();
+}
+priority=claimFastPriority;
+const startFastOriginal=startFastRound;
+$('#fast-start').onclick=()=>{
+  if(startFastOriginal()===false)return;
+  state.fastPhase='ready';state.fastDeadline=0;state.fastHelpUsed={a:[false,false,false],b:[false,false,false]};
+  resetFastQuestionHelp();state.helpsA=3;state.helpsB=3;persist();
+};
+$('#fast-open').onclick=()=>{
+  if(state.status!=='fast'&&$('#fast-start').onclick()===false)return;
+  if(state.status!=='fast'||!['ready','',undefined].includes(state.fastPhase))return;
+  clearFastClock();fastHelpState();resetFastQuestionHelp();state.fastPhase='open';
+  state.fastOptionCost=Math.max(0,Number($('#option-cost').value)||0);
+  state.fastOpen=true;state.fastQuestionVisible=true;state.fastOwner='';state.fastDeadline=0;
+  state.fastRemaining=state.fastTime;state.resultType='';state.result='';state.answerVisible=false;
+  persist();
+};
+const secondChance=document.createElement('button');secondChance.className='primary hidden';
+secondChance.textContent='افتح الإجابة للفريق الخصم';secondChance.id='fast-second';
+$('#fast-wrong').after(secondChance);
+secondChance.onclick=()=>{
+  if(state.fastPhase!=='review')return;
+  beginFastAnswer(state.fastFirstSide==='a'?'b':'a','second');
+};
+function adjudicateFast(correct,timeout=false){
+  if(state.status!=='fast'||!['first','second'].includes(state.fastPhase))return;
+  const side=fastSide(state.fastOwner),first=state.fastPhase==='first';
+  if(!side)return;
+  clearFastClock();state.fastDeadline=0;state.fastRemaining=0;state.fastOpen=false;
+  state.resultTeam=state.fastOwner;state.resultPoints=0;state.resultCash=0;state.answerVisible=true;
+  if(correct){
+    const prize=Math.max(0,(state.fastPrizes?.[state.fastIndex]||0)-(state.fastOptionsEnabled?state.fastPrizeDiscount:0));
+    if(side==='a'){state.scoreA+=100;state.cashA+=prize}else{state.scoreB+=100;state.cashB+=prize}
+    state.resultType='correct';state.resultPoints=100;state.resultCash=prize;
+    state.result='إجابة صحيحة';state.fastPhase='done';sound('correct');
+  }else{
+    const penalty=first?Math.max(0,Number($('#fast-penalty').value)||0):0;
+    if(first){if(side==='a')state.scoreA=Math.max(0,state.scoreA-penalty);else state.scoreB=Math.max(0,state.scoreB-penalty)}
+    state.resultType='wrong';state.resultPoints=-penalty;
+    state.result=(timeout?'انتهى الوقت':'إجابة خاطئة')+(first?' · خصم '+fa(penalty)+' نقطة':'');
+    if(first){state.fastFirstSide=side;state.fastPhase='review'}else state.fastPhase='done';
+    sound('wrong');
+  }
+  persist();
+}
+$('#fast-correct').onclick=()=>adjudicateFast(true);
+$('#fast-wrong').onclick=()=>adjudicateFast(false);
+const nextFastOriginal=$('#fast-next').onclick;
+$('#fast-next').onclick=()=>{
+  if(state.status!=='fast'||!['done','ready'].includes(state.fastPhase))return;
+  clearFastClock();state.fastPhase='ready';state.fastFirstSide='';state.fastDeadline=0;resetFastQuestionHelp();
+  nextFastOriginal();persist();
+};
+// The clock is derived from a shared deadline. Only the host adjudicates expiry.
+function fastSeconds(){return state.fastDeadline?Math.max(0,Math.ceil((state.fastDeadline-Date.now())/1000)):Number(state.fastRemaining)||0}
+function fastClockPulse(){
+  if(state.status!=='fast')return;
+  const seconds=fastSeconds();
+  if(hostDevice&&['first','second'].includes(state.fastPhase)&&state.fastDeadline&&seconds===0){adjudicateFast(false,true);return}
+  if(['first','second'].includes(state.fastPhase)){
+    $('#stage-timer').textContent=fa(seconds);$('#stage-timer').classList.add('timer-live');
+    if(joinTeam&&fastSide(state.fastOwner)===joinTeam)$('#join-timer').textContent=fa(seconds)+' ث';
+  }
+}
+setInterval(fastClockPulse,250);
+
+function fastHelpAvailable(side,index){
+  return state.status==='fast'&&['first','second'].includes(state.fastPhase)&&
+    fastSide(state.fastOwner)===side&&fastSeconds()>0&&!fastHelpState()[side][index];
+}
+function applyFastHelp(side,index,copy){
+  const used=copy.fastHelpUsed[side];used[index]=true;
+  copy.helpsA=copy.fastHelpUsed.a.filter(x=>!x).length;
+  copy.helpsB=copy.fastHelpUsed.b.filter(x=>!x).length;
+  if(index===0){
+    copy.fastShownBy=copy.fastShownBy||{a:false,b:false};copy.fastShownBy[side]=true;
+    copy.fastOptionsEnabled=true;
+    copy.fastPrizeDiscount=Number(copy.fastOptionCost)||0;
+  }else{
+    const q=fastQuestions[copy.fastIndex],removed=new Set(copy.fastRemoved[side]);
+    const possible=q.options.map((v,i)=>i).filter(i=>q.options[i]!==q.answer&&!removed.has(i));
+    if(!possible.length)return false;
+    copy.fastRemoved[side].push(possible[0]);
+  }
+  return true;
+}
+async function useFastHelp(side,index){
+  if(!fastHelpAvailable(side,index)){notify('هذه المساعدة غير متاحة الآن');return}
+  fastHelpState();
+  const copy=structuredClone(state);
+  if(!applyFastHelp(side,index,copy))return;
+  if(joinTeam&&supa){
+    copy._updatedAt=Date.now();
+    const {data,error}=await supa.from('ramadan_rooms').update({payload:copy}).eq('room_id',room)
+      .contains('payload',{fastToken:state.fastToken,fastPhase:state.fastPhase,fastOwner:state.fastOwner,
+        fastHelpUsed:{[side]:state.fastHelpUsed[side]}}).select('room_id');
+    if(error||!data?.length){notify('تعذر استخدام المساعدة، حدّث الشاشة');return}
+  }
+  state=copy;persist();
+}
+$('#fast-options-toggle').onclick=()=>useFastHelp(fastSide(state.fastOwner),0);
+const helpLabels=['إظهار الاختيارات','حذف اختيار','حذف اختيار آخر'];
+function makeHelpButtons(parent,sideProvider){
+  const box=document.createElement('div');box.className='fast-help-buttons';
+  const label=document.createElement('strong');label.textContent='وسائل المساعدة';box.append(label);
+  const buttons=helpLabels.map((title,i)=>{
+    const button=document.createElement('button');button.className='secondary';button.textContent=title;
+    button.onclick=()=>useFastHelp(sideProvider(),i);box.append(button);return button;
+  });
+  parent.append(box);return {box,buttons,sideProvider};
+}
+const hostHelp=makeHelpButtons($('#fast-options-toggle').parentElement,()=>fastSide(state.fastOwner));
+$('#fast-options-toggle').classList.add('hidden');
+const joinHelp=makeHelpButtons($('#join-view'),()=>joinTeam);
+$('.fast-setup .helper-note').textContent='لكل فريق ثلاث مساعدات طوال الأسئلة الخمسة. تستخدم كل مساعدة مرة واحدة.';
+$('#fast-wrong').textContent='إجابة خاطئة / انتهى الوقت';
+$('#fast-correct').textContent='✓ إجابة صحيحة';
+$('#fast-next').textContent='السؤال التالي ←';
+$('#fast-penalty').addEventListener('change',()=>{});
+const cueBeforePriority=playStageCue;
+playStageCue=function(kind){
+  if(kind==='priority'&&isStage&&stageAudioUnlocked){
+    stopSupplied(activeWaitAudio);playSupplied('w');return;
+  }
+  cueBeforePriority(kind);
+};
+const renderBeforeFastFlow=render;
+render=()=>{
+  if(state.status==='playing'&&state.resultType)state.stageIntro=false;
+  renderBeforeFastFlow();
+  const fast=state.status==='fast',phase=state.fastPhase||'ready',side=fastSide(state.fastOwner);
+  if(fast){
+    fastHelpState();
+    $('#helps-a').textContent=fa(state.fastHelpUsed.a.filter(x=>!x).length);
+    $('#helps-b').textContent=fa(state.fastHelpUsed.b.filter(x=>!x).length);
+    const active=['first','second'].includes(phase);
+    $('#fast-open').disabled=phase!=='ready';
+    $('#fast-wrong').disabled=!active;$('#fast-correct').disabled=!active;
+    $('#fast-next').disabled=!['done','ready'].includes(phase);
+    secondChance.classList.toggle('hidden',phase!=='review');
+    for(const [s,team] of [['a',state.teamA],['b',state.teamB]]){
+      const card=$('.team-'+(s==='a'?'gold':'blue')),indicator=$('#stage-'+s+'-priority');
+      card.classList.toggle('prioritized',active&&side===s);
+      indicator.textContent=active&&side===s?'الدور لهذا الفريق':'';
+      indicator.classList.toggle('active',active&&side===s);
+    }
+    if(state.fastOptionsEnabled&&state.fastQuestionVisible){
+      const q=fastQuestions[state.fastIndex],removed=new Set(state.fastRemoved[side]||[]);
+      const options=$('#stage-options');options.replaceChildren();
+      q.options.forEach((text,i)=>{
+        if(removed.has(i))return;
+        const item=document.createElement('div');item.className='stage-option';
+        const mark=document.createElement('em');mark.textContent=['أ','ب','ج','د'][i];item.append(mark,text);options.append(item);
+      });
+    }
+    if(active){$('#stage-timer').textContent=fa(fastSeconds());$('#stage-timer').classList.add('timer-live')}
+    $('#priority-status').textContent=phase==='review'?'بانتظار فتح الإجابة للفريق الخصم':
+      phase==='second'?'الدور للفريق الخصم · '+state.fastOwner:
+      phase==='done'?'اكتملت نتيجة السؤال':active?'الأولوية · '+state.fastOwner:
+      phase==='open'?'الأولوية مفتوحة':'الأولوية مغلقة';
+  }
+  for(const control of [hostHelp,joinHelp]){
+    const side=control.sideProvider(),visible=fast&&['first','second'].includes(phase)&&!!side&&fastSide(state.fastOwner)===side;
+    control.box.classList.toggle('hidden',!visible);
+    control.buttons.forEach((b,i)=>{b.disabled=!visible||!!state.fastHelpUsed?.[side]?.[i];b.textContent=helpLabels[i]+(state.fastHelpUsed?.[side]?.[i]?' · استُخدمت':'')});
+  }
+};
+render();
+
 
