@@ -1001,4 +1001,44 @@ $('#fast-next').onclick=()=>{
 };
 render();
 
+// Each display measures the five seconds from the moment it receives a result.
+// Device clock differences and network delay must not skip the result screen.
+let displayFeedbackKey='',displayFeedbackEnd=0,displayFeedbackTimer=null,displayReadyPlayed=false;
+const cueBeforeReady=playStageCue;
+playStageCue=function(kind){
+  if(kind!=='ready'){cueBeforeReady(kind);return}
+  if(!isStage||!stageAudioUnlocked)return;
+  stopSupplied(oneShotAudio);oneShotAudio=null;
+  audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state==='suspended')audioCtx.resume();
+  [392,494,587].forEach((n,i)=>audioTone(n,.25,.035,'sine',i*.10));
+};
+const renderResultBeforeDisplayClock=renderStageResult;
+renderStageResult=function(){
+  if(!isStage){renderResultBeforeDisplayClock();return}
+  const active=['playing','fast'].includes(state.status)&&['correct','wrong'].includes(state.resultType);
+  if(!active){
+    clearTimeout(displayFeedbackTimer);displayFeedbackKey='';displayFeedbackEnd=0;displayReadyPlayed=false;
+    renderResultBeforeDisplayClock();return;
+  }
+  const key=[state.status,state.round,state.fastIndex,state.fastPhase,state.resultType,
+    state.soundCue?.id||state.feedbackUntil||state.result].join(':');
+  if(key!==displayFeedbackKey){
+    clearTimeout(displayFeedbackTimer);displayFeedbackKey=key;displayReadyPlayed=false;
+    displayFeedbackEnd=performance.now()+5000;
+    displayFeedbackTimer=setTimeout(()=>{if(displayFeedbackKey===key)renderStageResult()},5010);
+  }
+  if(performance.now()<displayFeedbackEnd){
+    if(!$('#stage-result').classList.contains('result-'+state.resultType))resultBeforeReady();
+    return;
+  }
+  const panel=$('.stage-question'),box=$('#stage-result');
+  panel.classList.add('showing-result');box.className='stage-result result-ready';box.replaceChildren();
+  const icon=document.createElement('div');icon.className='result-icon';icon.textContent='✦';
+  const title=document.createElement('strong');title.className='result-title';title.textContent='استعدوا للسؤال القادم';
+  box.append(icon,title);
+  if(!displayReadyPlayed){displayReadyPlayed=true;playStageCue('ready')}
+};
+render();
+
 
