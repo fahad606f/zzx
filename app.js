@@ -1077,4 +1077,84 @@ render=()=>{
 };
 render();
 
+// A single cash-only question settles any unspent budget after the planned rounds.
+const finishWithoutBonus=finishCompetition;
+finishCompetition=function(){
+  const left=budgetLeft();
+  if(state.status==='playing'&&Number(state.prizeBudget)>0&&left>0&&!state.bonusDone){
+    const seen=new Set([...state.usedQuestionIds,...state.questions.map(q=>q.id)]);
+    const fastTexts=new Set(fastQuestions.map(q=>q.question));
+    const pool=QUESTIONS.filter(q=>!seen.has(q.id)&&!fastTexts.has(q.question));
+    if(pool.length){
+      clearTimeout(introTimer);clearTimeout(resultAdvanceTimer);stopTimer();
+      const q=pool[Math.floor(Math.random()*pool.length)];
+      state.bonusActive=true;state.bonusDone=true;state.bonusPrize=left;
+      state.mainAdvanceSerial=(Number(state.mainAdvanceSerial)||0)+1;
+      state.mainAdvanceId=String(Date.now())+'-bonus-'+Math.random();
+      state.questions.push(q);state.prizes.push(left);state.round=state.questions.length-1;
+      state.questionVisible=true;state.answerVisible=false;state.result='';state.resultType='';
+      state.resultTeam='';state.resultPoints=0;state.resultCash=0;state.feedbackUntil=0;state.remaining=state.answerTime;
+      state.stageIntro=true;state.timerRunning=false;
+      const id=String(Date.now())+'-'+Math.random();state.mainIntroId=id;persist();
+      introTimer=setTimeout(()=>{if(state.bonusActive&&state.mainIntroId===id&&state.stageIntro){state.stageIntro=false;persist()}},4500);
+      return;
+    }
+    notify('لا توجد أسئلة غير مستخدمة في البنك للسؤال الإضافي');
+  }
+  state.bonusActive=false;finishWithoutBonus();
+};
+const nextBeforeBonus=$('#next-question').onclick;
+$('#next-question').onclick=event=>{
+  if(state.bonusActive){
+    if(!event?.isTrusted||feedbackActive())return;
+    clearTimeout(introTimer);finishCompetition();return;
+  }
+  if(event?.isTrusted&&!feedbackActive()&&state.status==='playing'&&state.questionVisible&&
+    state.round===state.questions.length-1){
+    clearTimeout(introTimer);stopTimer();state.replacementPrizes=[];
+    if(state.fastUsed){finishCompetition();return}
+    if(ensureFastAllocation()){$('#fast-start').onclick();showPanel('fast')}
+    return;
+  }
+  nextBeforeBonus(event);
+};
+for(const [id,side] of [['award-a','a'],['award-b','b']]){
+  const normal=$('#'+id).onclick;
+  $('#'+id).onclick=()=>{
+    if(!state.bonusActive){normal();return}
+    if(state.status!=='playing'||!state.questionVisible||state.resultType)return;
+    clearTimeout(introTimer);state.stageIntro=false;stopTimer();
+    const cash=Number(state.bonusPrize)||0;
+    if(side==='a')state.cashA+=cash;else state.cashB+=cash;
+    state.resultTeam=side==='a'?state.teamA:state.teamB;
+    state.resultType='correct';state.resultPoints=0;state.resultCash=cash;
+    state.result='إجابة صحيحة';state.answerVisible=true;sound('correct');persist();
+  };
+}
+const startBeforeBonus=$('#start-game').onclick;
+$('#start-game').onclick=event=>{
+  const session=state.mainFlowSession;startBeforeBonus(event);
+  if(state.status==='playing'&&state.mainFlowSession!==session){
+    state.bonusActive=false;state.bonusDone=false;state.bonusPrize=0;persist();
+  }
+};
+const renderBeforeBonus=render;
+render=()=>{
+  renderBeforeBonus();
+  if(!state.bonusActive||state.status!=='playing')return;
+  if(!state.stageIntro){
+    $('#stage-category').textContent='✦ سؤال إضافي خارج المسابقة ✦';
+    $('#stage-round').textContent='سؤال إضافي خارج المسابقة';
+    $('#stage-prize').innerHTML='جائزة السؤال الإضافي <b>'+moneyText(state.bonusPrize)+'</b>';
+    $('.stage-question').classList.add('bonus-question');
+  }
+  if(state.resultType==='correct'){
+    const reward=$('#stage-result .result-reward');
+    if(reward)reward.textContent=state.resultTeam+' · '+moneyText(state.resultCash)+' · دون نقاط';
+  }
+};
+const renderBonusCleanup=render;
+render=()=>{if(!state.bonusActive||state.status!=='playing')$('.stage-question').classList.remove('bonus-question');renderBonusCleanup()};
+render();
+
 
