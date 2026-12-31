@@ -223,3 +223,6 @@ body:has(#stage-view:not(.hidden)){padding:0;background:#061225}body:has(#stage-
   #stage-fast-invite.visible{grid-column:1/-1;grid-row:2;max-width:100%;font-size:14px}
   #stage-final .final-split>span{font-size:18px}
 }
+#stage-view .stage-members,#stage-final .final-members{display:flex;flex-wrap:wrap;justify-content:center;gap:5px 14px}
+#stage-view .stage-members>span,#stage-final .final-members>span{display:inline-block}
+#stage-view .stage-members>span+span:before,#stage-final .final-members>span+span:before{content:'·';margin-left:10px;color:var(--gold)}

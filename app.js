@@ -139,18 +139,18 @@ function finishCompetition(){
   if(timerId){clearInterval(timerId);timerId=null}if(fastTimerId){clearInterval(fastTimerId);fastTimerId=null}clearTimeout(resultAdvanceTimer);
   state.status='finished';state.questionVisible=false;state.timerRunning=false;state.stageIntro=false;state.result='';state.resultType='';sound('final');persist();render();
 }
-function finalMemberNames(value){const names=String(value||'').split(/[،,]/).map(x=>x.trim()).filter(Boolean);return [names[0]||'العضو الأول',names[1]||'العضو الثاني']}
+function finalMemberNames(value){const names=Array.isArray(value)?value:String(value||'').split(/[،,؛\n·/]/);return [String(names[0]||'').trim()||'العضو الأول',String(names[1]||'').trim()||'العضو الثاني']}
 function moneyText(value){return new Intl.NumberFormat('ar-SA',{maximumFractionDigits:2}).format(Number(value)||0)+' ريال'}
 function fillFinalCard(id,rank,team,members,score,cash){
-  const card=$('#'+id);card.replaceChildren();const place=document.createElement('div');place.className='final-place';place.textContent=rank;const title=document.createElement('h3');title.textContent=team;const playerLine=document.createElement('p');playerLine.className='final-members';playerLine.textContent=finalMemberNames(members).join(' · ');const points=document.createElement('strong');points.className='final-score';points.textContent=fa(score)+' نقطة';const total=document.createElement('div');total.className='final-total';total.textContent='إجمالي الجائزة: '+moneyText(cash);const split=document.createElement('div');split.className='final-split';for(const name of finalMemberNames(members)){const row=document.createElement('span'),label=document.createElement('span'),amount=document.createElement('b');label.textContent=name+' · ٥٠٪';amount.textContent=moneyText(cash/2);row.append(label,amount);split.append(row)}card.append(place,title,playerLine,points,total,split)
+  const card=$('#'+id);card.replaceChildren();const place=document.createElement('div');place.className='final-place';place.textContent=rank;const title=document.createElement('h3');title.textContent=team;const playerLine=document.createElement('p');playerLine.className='final-members';for(const name of finalMemberNames(members)){const item=document.createElement('span');item.textContent=name;playerLine.append(item)};const points=document.createElement('strong');points.className='final-score';points.textContent=fa(score)+' نقطة';const total=document.createElement('div');total.className='final-total';total.textContent='إجمالي الجائزة: '+moneyText(cash);const split=document.createElement('div');split.className='final-split';for(const name of finalMemberNames(members)){const row=document.createElement('span'),label=document.createElement('span'),amount=document.createElement('b');label.textContent=name+' · ٥٠٪';amount.textContent=moneyText(cash/2);row.append(label,amount);split.append(row)}card.append(place,title,playerLine,points,total,split)
 }
 function renderFinishScreen(){
   const done=state.status==='finished',final=$('#stage-final'),question=$('.stage-question'),scores=$('.stage-scores');
   final.classList.toggle('hidden',!done);question.classList.toggle('hidden',done);scores.classList.toggle('hidden',done);
   if(!done)return;
   const tie=state.scoreA===state.scoreB,aFirst=state.scoreA>=state.scoreB;
-  fillFinalCard('final-first',tie?'تعادل · المركز الأول':'المركز الأول',aFirst?state.teamA:state.teamB,aFirst?state.membersA:state.membersB,aFirst?state.scoreA:state.scoreB,aFirst?state.cashA:state.cashB);
-  fillFinalCard('final-second',tie?'تعادل · المركز الثاني':'المركز الثاني',aFirst?state.teamB:state.teamA,aFirst?state.membersB:state.membersA,aFirst?state.scoreB:state.scoreA,aFirst?state.cashB:state.cashA);
+  fillFinalCard('final-first',tie?'تعادل · المركز الأول':'المركز الأول',aFirst?state.teamA:state.teamB,aFirst?(state.memberNamesA||state.membersA):(state.memberNamesB||state.membersB),aFirst?state.scoreA:state.scoreB,aFirst?state.cashA:state.cashB);
+  fillFinalCard('final-second',tie?'تعادل · المركز الثاني':'المركز الثاني',aFirst?state.teamB:state.teamA,aFirst?(state.memberNamesB||state.membersB):(state.memberNamesA||state.membersA),aFirst?state.scoreB:state.scoreA,aFirst?state.cashB:state.cashA);
   $('#stage-final-budget').textContent='إجمالي ميزانية المسابقة: '+moneyText(state.prizeBudget||0);
   $('#stage-round').textContent='ختام المسابقة';
 }
@@ -1228,6 +1228,36 @@ const startBeforeFastEditor=$('#start-game').onclick;
 $('#start-game').onclick=event=>{
   const session=state.mainFlowSession;startBeforeFastEditor(event);
   if(state.status==='playing'&&state.mainFlowSession!==session){state.fastOverrides={};persist()}
+};
+render();
+
+// Each team member has a separate host field. Keep the combined value for
+// existing rooms and the team display while preserving empty individual fields.
+function memberFields(side){return [$('#member-'+side+'-1'),$('#member-'+side+'-2')]}
+for(const side of ['a','b']){
+  const key=side==='a'?'membersA':'membersB',namesKey=side==='a'?'memberNamesA':'memberNamesB';
+  const fields=memberFields(side);
+  const update=()=>{
+    const names=fields.map(field=>field.value.trim());
+    state[namesKey]=names;state[key]=names.join('، ');$('#members-'+side).value=state[key];
+  };
+  fields.forEach(field=>{
+    field.addEventListener('input',update);
+    field.addEventListener('change',()=>{update();persist()});
+  });
+}
+const renderBeforeMemberFields=render;
+render=()=>{
+  renderBeforeMemberFields();
+  for(const side of ['a','b']){
+    const key=side==='a'?'membersA':'membersB',namesKey=side==='a'?'memberNamesA':'memberNamesB';
+    const names=Array.isArray(state[namesKey])?state[namesKey]:String(state[key]||'').split(/[،,]/).map(x=>x.trim());
+    memberFields(side).forEach((field,i)=>{if(document.activeElement!==field)field.value=names[i]||''});
+    const display=$('#stage-'+side+'-members');
+    display.replaceChildren(...finalMemberNames(names).map(name=>{
+      const item=document.createElement('span');item.textContent=name;return item;
+    }));
+  }
 };
 render();
 
