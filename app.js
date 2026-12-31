@@ -276,3 +276,118 @@ renderStageResult=function(){
   reward.textContent=kind==='correct'?`${state.resultTeam||''} · +${fa(state.resultCash||0)} ريال · +${fa(state.resultPoints||100)} نقطة`:(state.result||'حاولوا في السؤال التالي');box.append(reward);
 };
 render();
+
+// Main competition: only the host can advance to another question.
+// The fast-round controls and state transitions remain unchanged.
+$('#next-question').onclick=()=>{
+  if(state.status!=='playing'||!state.questions.length)return;
+  if((Number(state.prizeBudget)||0)>0&&budgetLeft()<=0){finishCompetition();return}
+  clearTimeout(introTimer);clearTimeout(resultAdvanceTimer);stopTimer();
+  if(state.questionVisible){
+    const current=state.questions[state.round];
+    if(current&&!state.usedQuestionIds.includes(current.id)){
+      state.usedQuestionIds.push(current.id);
+      if(!state.answerVisible)state.replacementPrizes.push(state.prizes[state.round]||0);
+    }
+    if(state.round+1<state.questions.length)state.round++;
+    else if(state.replacementPrizes.length){
+      const seen=new Set([...state.usedQuestionIds,...state.questions.map(q=>q.id)]);
+      const pool=QUESTIONS.filter(q=>!seen.has(q.id));
+      if(!pool.length){finishCompetition();return}
+      state.questions.push(pool[Math.floor(Math.random()*pool.length)]);
+      state.prizes.push(state.replacementPrizes.shift());state.round=state.questions.length-1;
+    }else{finishCompetition();return}
+  }
+  state.questionVisible=true;state.answerVisible=false;state.result='';state.resultType='';
+  state.resultTeam='';state.resultPoints=0;state.resultCash=0;state.remaining=state.answerTime;
+  state.timerRunning=false;state.stageIntro=true;
+  const introId=String(Date.now())+'-'+Math.random();state.mainIntroId=introId;
+  persist();announceRound();
+  introTimer=setTimeout(()=>{
+    if(state.status==='playing'&&state.mainIntroId===introId&&state.stageIntro){
+      state.stageIntro=false;persist();
+    }
+  },4500);
+};
+// Showing the answer is informational. Neither it nor a result advances the round.
+for(const id of ['award-a','award-b','wrong-answer']){
+  const action=$('#'+id).onclick;
+  $('#'+id).onclick=()=>{
+    if(state.status!=='playing'||!state.questionVisible||state.resultType)return;
+    clearTimeout(introTimer);state.stageIntro=false;action();
+  };
+}
+
+// Audio files supplied by the host. Playback is confined to the display device.
+const suppliedAudio=isStage?Object.fromEntries(
+  ['f','t','w','z'].map(name=>{const audio=new Audio('quiz-'+name+'.mp4');audio.preload='auto';return [name,audio]})
+):{};
+let mainWaitKey='',fastWaitKey='',activeWaitAudio=null,oneShotAudio=null;
+function stopSupplied(audio){if(audio){audio.pause();try{audio.currentTime=0}catch{}}}
+function playSupplied(name){
+  const audio=suppliedAudio[name];if(!audio||!stageAudioUnlocked)return;
+  stopSupplied(oneShotAudio);oneShotAudio=audio;
+  try{audio.currentTime=0;audio.play().catch(()=>{})}catch{}
+}
+const previousStageCue=playStageCue;
+playStageCue=function(kind){
+  if(!isStage||!stageAudioUnlocked)return;
+  if(kind==='correct'){stopSupplied(activeWaitAudio);activeWaitAudio=null;playSupplied('t');return}
+  if(kind==='final'){stopSupplied(activeWaitAudio);activeWaitAudio=null;playSupplied('f');return}
+  if(kind==='wrong'){stopSupplied(activeWaitAudio);activeWaitAudio=null;previousStageCue(kind);return}
+  if(kind==='question')return;
+  previousStageCue(kind);
+};
+syncStageAudio=function(){
+  if(!isStage)return;
+  const main=stageAudioUnlocked&&state.status==='playing'&&state.questionVisible&&!state.stageIntro&&!state.resultType;
+  const fast=stageAudioUnlocked&&state.status==='fast'&&state.fastQuestionVisible&&!state.resultType;
+  const mainKey=main?String(state.round)+':'+String(state.mainIntroId||state.questions[state.round]?.id):'';
+  const fastKey=fast?String(state.fastToken)+':'+String(state.fastIndex):'';
+  if(!main&&activeWaitAudio===suppliedAudio.z){stopSupplied(activeWaitAudio);activeWaitAudio=null}
+  if(!fast&&activeWaitAudio===suppliedAudio.w){stopSupplied(activeWaitAudio);activeWaitAudio=null}
+  if(main&&mainKey!==mainWaitKey){
+    stopSupplied(activeWaitAudio);stopSupplied(oneShotAudio);oneShotAudio=null;
+    activeWaitAudio=suppliedAudio.z;try{activeWaitAudio.currentTime=0;activeWaitAudio.play().catch(()=>{})}catch{}
+  }
+  if(fast&&fastKey!==fastWaitKey){
+    stopSupplied(activeWaitAudio);stopSupplied(oneShotAudio);oneShotAudio=null;
+    activeWaitAudio=suppliedAudio.w;try{activeWaitAudio.currentTime=0;activeWaitAudio.play().catch(()=>{})}catch{}
+  }
+  mainWaitKey=mainKey;fastWaitKey=fastKey;
+};
+
+// Host budget and clear action grouping.
+const playPanel=$('#panel-play'),heading=playPanel.querySelector('.page-heading');
+const budgetBox=document.createElement('section');budgetBox.className='host-budget-banner';
+budgetBox.innerHTML='<div><span>المتبقي من الميزانية</span><strong id="host-budget-left">—</strong></div><div><span>الميزانية المرصودة</span><b id="host-budget-total">—</b></div>';
+heading.after(budgetBox);
+const actionsBox=$('#panel-play .live-question .host-actions');
+if(actionsBox){
+  const buttons=['reveal-answer','award-a','award-b','wrong-answer','next-question'].map(id=>$('#'+id));
+  actionsBox.classList.add('main-adjudication');
+  const label=document.createElement('div');label.className='main-actions-label';label.textContent='إدارة السؤال';
+  const grid=document.createElement('div');grid.className='main-actions-grid';
+  grid.append(...buttons);actionsBox.replaceChildren(label,grid);
+}
+const hostNotice=document.createElement('div');hostNotice.className='round-alert hidden';hostNotice.setAttribute('role','status');budgetBox.after(hostNotice);
+const stageNotice=document.createElement('div');stageNotice.className='stage-round-alert hidden';stageNotice.setAttribute('role','status');$('#stage-view .stage-top').after(stageNotice);
+function plannedRemaining(){
+  const fastLeft=state.fastUsed?(state.status==='fast'?Math.max(0,5-Number(state.fastIndex||0)):0):5;
+  const mainLeft=Math.max(0,state.questions.length-Number(state.round||0)-(state.status==='fast'&&state.questionVisible?1:0));
+  return mainLeft+fastLeft;
+}
+const renderBeforeHostChanges=render;
+render=()=>{
+  renderBeforeHostChanges();
+  const total=Number(state.prizeBudget)||0;
+  $('#host-budget-left').textContent=total?moneyText(budgetLeft()):'—';
+  $('#host-budget-total').textContent=total?moneyText(total):'—';
+  const remaining=plannedRemaining(),visible=total>0&&remaining>=1&&remaining<=3&&
+    ((state.status==='playing'&&state.questionVisible)||(state.status==='fast'&&state.fastQuestionVisible));
+  const message=visible?roundNotice(remaining):'';
+  for(const el of [hostNotice,stageNotice]){el.textContent=message;el.classList.toggle('hidden',!visible)}
+};
+render();
+
+

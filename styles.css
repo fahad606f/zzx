@@ -109,3 +109,18 @@ body:has(#stage-view:not(.hidden)){padding:0;background:#061225}body:has(#stage-
 #stage-view.fast-mode .stage-bottom{grid-column:1/-1;grid-row:3;direction:rtl;margin:0}
 #stage-view.fast-mode .stage-team-qr:not(.hidden){width:min(100%,clamp(120px,22vh,220px))}
 @media(max-width:700px){#stage-view.fast-mode{grid-template-columns:minmax(65px,1fr) minmax(0,1.7fr) minmax(65px,1fr);column-gap:6px;padding:18px 10px}#stage-view.fast-mode .stage-team{padding:8px 3px}#stage-view.fast-mode .stage-question{padding:12px 5px}#stage-view.fast-mode .stage-question h2{font-size:16px}}
+/* Main host controls and budget */
+.host-budget-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;margin:0 0 14px;border:1px solid #d5b765;border-radius:16px;background:linear-gradient(120deg,#262039,#18253b);color:#f5e8bd}
+.host-budget-banner>div{display:flex;flex-direction:column;gap:4px}
+.host-budget-banner span{font-size:12px;color:#d0c7b3}
+.host-budget-banner strong{font-size:clamp(23px,6vw,36px);line-height:1.25;color:#ffe098}
+.host-budget-banner b{font-size:16px}
+.main-adjudication{display:block!important;margin-top:14px;padding:12px;border:1px solid #354963;border-radius:14px;background:#16243a}
+.main-actions-label{font-size:13px;font-weight:700;color:#d2dceb;margin-bottom:10px}
+.main-actions-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.main-actions-grid button{width:100%;min-height:44px;white-space:normal;line-height:1.4}
+.main-actions-grid #reveal-answer,.main-actions-grid #next-question{grid-column:1/-1}
+.main-actions-grid #next-question{background:#d9b865;color:#211a2d;font-weight:800}
+.round-alert,.stage-round-alert{border:1px solid #f2d36f;background:#392c16;color:#ffe79e;text-align:center;font-weight:800;border-radius:12px;padding:9px 14px;margin-bottom:12px}
+.stage-round-alert{position:absolute;top:15%;left:50%;transform:translateX(-50%);z-index:5;margin:0;font-size:clamp(13px,2vw,24px);white-space:nowrap;pointer-events:none}
+.round-alert.hidden,.stage-round-alert.hidden{display:none!important}
