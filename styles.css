@@ -129,3 +129,4 @@ body:has(#stage-view:not(.hidden)){padding:0;background:#061225}body:has(#stage-
 .fast-help-buttons button{flex:1;min-height:40px}
 .fast-help-buttons button:disabled{opacity:.5;cursor:default}
 .fast-help-buttons.hidden{display:none!important}
+.priority-feedback{font-size:14px;line-height:1.6;color:#f2d38b;min-height:1.6em;text-align:center;margin:8px 0}

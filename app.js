@@ -450,18 +450,37 @@ function beginFastAnswer(side,phase){
   sound('priority');persist();
 }
 async function claimFastPriority(side){
-  if(state.status!=='fast'||!state.fastOpen||state.fastOwner||state.fastPhase!=='open')return;
-  const owner=side==='a'?state.teamA:state.teamB;
-  const claimed={...state,fastOwner:owner,fastOpen:false,fastPhase:'first',fastRemaining:state.fastTime,
-    fastDeadline:Date.now()+state.fastTime*1000,soundCue:{kind:'priority',id:String(Date.now())+'-'+Math.random()}};
-  claimed._updatedAt=Date.now();
-  if(supa){
-    const {data,error}=await supa.from('ramadan_rooms').update({payload:claimed}).eq('room_id',room)
-      .contains('payload',{fastOpen:true,fastOwner:'',fastToken:state.fastToken}).select('room_id');
-    if(error){notify('تعذر طلب الأولوية، حاول مجدداً');return}
-    if(!data?.length){notify('الفريق الآخر سبقك للأولوية');return}
+  if(!['a','b'].includes(side)||state.status!=='fast'||!state.fastOpen||state.fastOwner){
+    priorityMessage('الأولوية مغلقة أو حجزها فريق آخر');return;
   }
-  state=claimed;persist();
+  if(priorityPending)return;
+  priorityPending=true;priorityMessage('جارٍ طلب الأولوية…');render();
+  try{
+    if(!supa&&location.protocol!=='file:')await waitForSync();
+    if(!state.fastOpen||state.fastOwner)throw Error('closed');
+    const owner=side==='a'?state.teamA:state.teamB;
+    const claimed={...state,fastOwner:owner,fastOpen:false,fastPhase:'first',fastRemaining:state.fastTime,
+      fastDeadline:Date.now()+state.fastTime*1000,soundCue:{kind:'priority',id:String(Date.now())+'-'+Math.random()}};
+    claimed._updatedAt=Math.max(Date.now(),(Number(state._updatedAt)||0)+1);
+    let saved=claimed;
+    if(supa){
+      const {data,error}=await supa.from('ramadan_rooms').update({payload:claimed}).eq('room_id',room)
+        .contains('payload',{fastOpen:true,fastOwner:'',fastToken:state.fastToken}).select('payload');
+      if(error)throw Error('sync');
+      if(!data?.length)throw Error('closed');
+      saved=data[0].payload||claimed;
+    }
+    state=mergeIncoming(saved);persist({remote:false,keepTimestamp:true});
+    priorityMessage('الأولوية لك');
+  }catch(error){
+    priorityMessage(error.message==='closed'?'الأولوية مغلقة أو حجزها فريق آخر':'تعذر الاتصال لطلب الأولوية، حاول مجددًا');
+    if(supa){
+      try{
+        const {data}=await supa.from('ramadan_rooms').select('payload').eq('room_id',room).maybeSingle();
+        if(data?.payload){state={...state,...data.payload};persist({remote:false,keepTimestamp:true})}
+      }catch{}
+    }
+  }finally{priorityPending=false;render()}
 }
 priority=claimFastPriority;
 const startFastOriginal=startFastRound;
@@ -560,7 +579,7 @@ async function useFastHelp(side,index){
         fastHelpUsed:{[side]:state.fastHelpUsed[side]}}).select('room_id');
     if(error||!data?.length){notify('تعذر استخدام المساعدة، حدّث الشاشة');return}
   }
-  state=copy;persist();
+  state=copy;persist(joinTeam&&supa?{remote:false,keepTimestamp:true}:undefined);
 }
 $('#fast-options-toggle').onclick=()=>useFastHelp(fastSide(state.fastOwner),0);
 const helpLabels=['إظهار الاختيارات','حذف اختيار','حذف اختيار آخر'];
@@ -628,6 +647,53 @@ render=()=>{
     control.box.classList.toggle('hidden',!visible);
     control.buttons.forEach((b,i)=>{b.disabled=!visible||!!state.fastHelpUsed?.[side]?.[i];b.textContent=helpLabels[i]+(state.fastHelpUsed?.[side]?.[i]?' · استُخدمت':'')});
   }
+};
+render();
+
+// Serialize room writes so an older "open" or "ready" snapshot cannot
+// overwrite the current priority window after the TV has already displayed it.
+let roomWriteQueue=Promise.resolve(),priorityPending=false,priorityNoticeKey='';
+async function waitForSync(){
+  for(let i=0;i<80&&!supa;i++)await new Promise(resolve=>setTimeout(resolve,100));
+  if(!supa)throw Error('sync');
+}
+persist=function(options={}){
+  options=options||{};
+  if(!options.keepTimestamp)state._updatedAt=Math.max(Date.now(),(Number(state._updatedAt)||0)+1);
+  if(!['playing','finished','fast'].includes(state.status))
+    state.questions=[...selected].map(id=>QUESTIONS.find(q=>q.id===id)).filter(Boolean);
+  try{localStorage.setItem('ramadan_state',JSON.stringify(state))}catch{}
+  bc?.postMessage(state);
+  if(options.remote!==false&&(supa||location.protocol!=='file:')){
+    const snapshot=structuredClone(state);
+    roomWriteQueue=roomWriteQueue.then(async()=>{
+      if(!supa)await waitForSync();
+      const {error}=await supa.from('ramadan_rooms').upsert({room_id:room,payload:snapshot},{onConflict:'room_id'});
+      if(error)throw error;
+      syncStatus('المزامنة الحية متصلة · الغرفة '+room);
+    }).catch(()=>syncStatus('تعذر حفظ الجولة على خدمة المزامنة'));
+  }
+  render();
+};
+const priorityStatus=document.createElement('p');priorityStatus.className='priority-feedback';
+priorityStatus.setAttribute('role','status');priorityStatus.setAttribute('aria-live','polite');
+$('#join-priority').after(priorityStatus);
+function priorityMessage(message){
+  priorityStatus.textContent=message;
+  if(!joinTeam)notify(message);
+}
+const renderBeforePriorityFix=render;
+render=()=>{
+  renderBeforePriorityFix();
+  if(!joinTeam)return;
+  const valid=state.status==='fast'&&joinToken===state.fastToken;
+  const open=valid&&state.fastOpen&&!state.fastOwner;
+  const key=[state.fastToken,state.fastIndex,open].join(':');
+  if(key!==priorityNoticeKey&&!priorityPending){priorityNoticeKey=key;priorityStatus.textContent=''}
+  const button=$('#join-priority');
+  button.disabled=!open||priorityPending;
+  if(priorityPending)button.textContent='جارٍ طلب الأولوية…';
+  else if(open)button.textContent='اطلب أولوية الإجابة';
 };
 render();
 
