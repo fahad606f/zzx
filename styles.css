@@ -207,3 +207,19 @@ body:has(#stage-view:not(.hidden)){padding:0;background:#061225}body:has(#stage-
 .fast-question-editor form{margin-top:12px;gap:12px}
 .fast-question-editor input{width:100%;min-width:0;background:#0a172b;color:var(--text);border:1px solid #344863;border-radius:8px;padding:10px;font-size:16px}
 .custom-fast-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+
+/* Final prizes and the invitation at the foot of the TV display. */
+#stage-final .final-members{font-size:clamp(19px,2vw,34px);font-weight:700;line-height:1.5}
+#stage-final .final-split>span{display:grid;gap:8px;padding:clamp(12px,1.3vw,22px);font-size:clamp(18px,1.7vw,30px);font-weight:700;overflow-wrap:anywhere}
+#stage-final .final-split>span>span{display:block;padding:0;background:none;font:inherit;color:#e5ebf2}
+#stage-final .final-split b{font-size:clamp(23px,2.5vw,44px);line-height:1.3;font-variant-numeric:tabular-nums}
+#stage-view .stage-bottom{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;align-self:end;direction:ltr}
+#stage-view .stage-bottom>span{direction:rtl}
+#stage-view .stage-bottom>span:first-child{grid-column:1;grid-row:1;text-align:left}
+#stage-view .stage-bottom>span:last-child{grid-column:3;grid-row:1;text-align:right}
+#stage-fast-invite.visible{grid-column:2;grid-row:1;justify-self:center;display:block;width:fit-content;max-width:min(650px,70vw);padding:9px 18px;border:1px solid #e4b76170;border-radius:12px;background:#0b1931e8;color:#f2d68f;font-size:clamp(14px,1.15vw,21px);line-height:1.5;text-align:center;font-weight:700}
+@media(max-width:700px){
+  #stage-view .stage-bottom{grid-template-columns:1fr 1fr;gap:8px}
+  #stage-fast-invite.visible{grid-column:1/-1;grid-row:2;max-width:100%;font-size:14px}
+  #stage-final .final-split>span{font-size:18px}
+}
