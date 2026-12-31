@@ -76,3 +76,23 @@ body:has(#stage-view:not(.hidden)){padding:0;background:#061225}body:has(#stage-
 .final-split b{color:#78dfb3;font-size:clamp(13px,1.4vw,18px)}
 #final-thanks{margin:22px 0 0;color:#e3d3a1;font-size:clamp(17px,2vw,26px);line-height:1.8}
 @media(max-width:700px){.final-cards{grid-template-columns:1fr}.stage-final{padding:18px 12px}.fast-adjudication-choices{grid-template-columns:1fr}.stage-final>h2{font-size:32px}}
+
+/* Keep the result visible, with a celebration around the answer. */
+.stage-result{position:relative;isolation:isolate}
+.result-confetti{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
+.result-confetti i{position:absolute;left:calc(mod(var(--i), 8)*12% + 4%);top:calc(round(down, var(--i) / 8)*24% + 2%);width:9px;height:18px;border-radius:2px;background:#f0c76c;transform:rotate(calc(var(--i)*37deg));animation:confetti-glow 2.2s ease-in-out infinite alternate;animation-delay:calc(var(--i)*-.11s)}
+.result-confetti i:nth-child(3n){background:#62dfa8}.result-confetti i:nth-child(3n+1){background:#85b9ff}
+@keyframes confetti-glow{to{opacity:.4;translate:0 12px}}
+.stage-question.showing-result{overflow:hidden}
+.stage-result.result-correct .result-icon{background:radial-gradient(circle,#22694e,#102c32);box-shadow:0 0 65px #35db9366,inset 0 0 28px #35db9344}
+#stage-view.fast-mode{background-image:linear-gradient(135deg,rgba(77,8,28,.86),rgba(24,5,24,.68) 48%,rgba(89,12,32,.82)),url('ramadan-stage-bg.png')}
+#stage-view.fast-mode:before{border:2px solid #fa6575aa;box-shadow:inset 0 0 90px #ad173855,0 0 28px #d32e5366}
+#stage-view.fast-mode .stage-top h1,#stage-view.fast-mode .stage-round{color:#ffabb1;text-shadow:0 0 18px #e7335888}
+#stage-view.fast-mode .stage-question{background:rgba(47,8,24,.89);border:2px solid #f75b70;box-shadow:0 0 42px #c6264c66}
+#stage-view.fast-mode .stage-team{background:rgba(48,9,26,.88);border-color:#e85166}
+#stage-view.fast-mode .stage-team.prioritized{border-color:#42dc95}
+#stage-view.fast-mode .stage-team-qr:not(.hidden){display:block;width:clamp(135px,16vw,230px);height:auto;aspect-ratio:1;padding:0;overflow:hidden;background:white;border:3px solid #ef6574}
+.stage-team-qr a,.stage-team-qr canvas{display:block;width:100%;height:100%}
+.stage-team-qr canvas{image-rendering:pixelated}
+@media(max-width:700px){#stage-view.fast-mode .stage-team-qr:not(.hidden){width:min(100%,105px)}}
+@media(prefers-reduced-motion:reduce){.result-confetti i{animation:none}}
