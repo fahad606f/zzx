@@ -130,3 +130,10 @@ body:has(#stage-view:not(.hidden)){padding:0;background:#061225}body:has(#stage-
 .fast-help-buttons button:disabled{opacity:.5;cursor:default}
 .fast-help-buttons.hidden{display:none!important}
 .priority-feedback{font-size:14px;line-height:1.6;color:#f2d38b;min-height:1.6em;text-align:center;margin:8px 0}
+.stage-result.result-ready{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#f4d58b;text-align:center}
+.result-ready .result-icon{border-color:#e4b761;background:#302b31;color:#f4d58b;box-shadow:0 0 45px #e4b76144}
+.option-eliminated{text-decoration:line-through;text-decoration-thickness:2px;opacity:.48}
+.host-fast-clock{font-weight:800;color:var(--gold);font-size:20px;margin:12px}
+.fast-phone-options{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;margin-top:14px}
+.fast-phone-options.hidden,.fast-wrong-choice.hidden{display:none!important}
+.fast-phone-options .stage-option{font-size:14px}

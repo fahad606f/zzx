@@ -439,11 +439,14 @@ function fastHelpState(){
   state.fastRemoved=state.fastRemoved||{a:[],b:[]};
   return state.fastHelpUsed;
 }
-function resetFastQuestionHelp(){state.fastRemoved={a:[],b:[]};state.fastShownBy={a:false,b:false};state.fastOptionsEnabled=false;state.fastPrizeDiscount=0}
+function resetFastQuestionHelp(){
+  state.fastRemoved={a:[],b:[]};state.fastShownBy={a:false,b:false};
+  state.fastEliminated=[];state.fastOptionsShared=false;state.fastOptionsEnabled=false;state.fastPrizeDiscount=0;
+}
 function beginFastAnswer(side,phase){
   clearFastClock();state.fastPhase=phase;state.fastOwner=side==='a'?state.teamA:state.teamB;
-  state.fastOptionsEnabled=!!state.fastShownBy?.[side];
-  state.fastPrizeDiscount=state.fastOptionsEnabled?(Number(state.fastOptionCost)||0):0;
+  state.fastOptionsEnabled=!!state.fastOptionsShared;
+  state.fastPrizeDiscount=state.fastShownBy?.[side]?(Number(state.fastOptionCost)||0):0;
   state.fastOpen=false;state.fastRemaining=state.fastTime;
   state.fastDeadline=Date.now()+state.fastTime*1000;state.fastQuestionVisible=true;
   state.result='';state.resultType='';state.resultTeam='';state.answerVisible=false;
@@ -512,7 +515,7 @@ function adjudicateFast(correct,timeout=false){
   clearFastClock();state.fastDeadline=0;state.fastRemaining=0;state.fastOpen=false;
   state.resultTeam=state.fastOwner;state.resultPoints=0;state.resultCash=0;state.answerVisible=true;
   if(correct){
-    const prize=Math.max(0,(state.fastPrizes?.[state.fastIndex]||0)-(state.fastOptionsEnabled?state.fastPrizeDiscount:0));
+    const prize=Math.max(0,(state.fastPrizes?.[state.fastIndex]||0)-(Number(state.fastPrizeDiscount)||0));
     if(side==='a'){state.scoreA+=100;state.cashA+=prize}else{state.scoreB+=100;state.cashB+=prize}
     state.resultType='correct';state.resultPoints=100;state.resultCash=prize;
     state.result='إجابة صحيحة';state.fastPhase='done';sound('correct');
@@ -540,6 +543,7 @@ function fastClockPulse(){
   if(state.status!=='fast')return;
   const seconds=fastSeconds();
   if(hostDevice&&['first','second'].includes(state.fastPhase)&&state.fastDeadline&&seconds===0){adjudicateFast(false,true);return}
+  if(hostDevice)hostFastClock.textContent='المؤقت · '+fa(['first','second'].includes(state.fastPhase)?seconds:durationValue(state.fastTime))+' ثانية';
   if(['first','second'].includes(state.fastPhase)){
     $('#stage-timer').textContent=fa(seconds);$('#stage-timer').classList.add('timer-live');
     if(joinTeam&&fastSide(state.fastOwner)===joinTeam)$('#join-timer').textContent=fa(seconds)+' ث';
@@ -549,7 +553,8 @@ setInterval(fastClockPulse,250);
 
 function fastHelpAvailable(side,index){
   return state.status==='fast'&&['first','second'].includes(state.fastPhase)&&
-    fastSide(state.fastOwner)===side&&fastSeconds()>0&&!fastHelpState()[side][index];
+    fastSide(state.fastOwner)===side&&fastSeconds()>0&&!fastHelpState()[side][index]&&
+    !(index===0&&state.fastOptionsShared);
 }
 function applyFastHelp(side,index,copy){
   const used=copy.fastHelpUsed[side];used[index]=true;
@@ -557,13 +562,13 @@ function applyFastHelp(side,index,copy){
   copy.helpsB=copy.fastHelpUsed.b.filter(x=>!x).length;
   if(index===0){
     copy.fastShownBy=copy.fastShownBy||{a:false,b:false};copy.fastShownBy[side]=true;
-    copy.fastOptionsEnabled=true;
+    copy.fastOptionsShared=true;copy.fastOptionsEnabled=true;
     copy.fastPrizeDiscount=Number(copy.fastOptionCost)||0;
   }else{
-    const q=fastQuestions[copy.fastIndex],removed=new Set(copy.fastRemoved[side]);
+    const q=fastQuestions[copy.fastIndex],removed=new Set(copy.fastEliminated||[]);
     const possible=q.options.map((v,i)=>i).filter(i=>q.options[i]!==q.answer&&!removed.has(i));
     if(!possible.length)return false;
-    copy.fastRemoved[side].push(possible[0]);
+    copy.fastRemoved[side].push(possible[0]);copy.fastEliminated=[...removed,possible[0]];
   }
   return true;
 }
@@ -572,6 +577,8 @@ async function useFastHelp(side,index){
   fastHelpState();
   const copy=structuredClone(state);
   if(!applyFastHelp(side,index,copy))return;
+  copy.fastDeadline=Date.now()+Math.max(5,Math.min(30,Number(copy.fastTime)||10))*1000;
+  copy.fastRemaining=Number(copy.fastTime)||10;
   if(joinTeam&&supa){
     copy._updatedAt=Date.now();
     const {data,error}=await supa.from('ramadan_rooms').update({payload:copy}).eq('room_id',room)
@@ -694,6 +701,143 @@ render=()=>{
   button.disabled=!open||priorityPending;
   if(priorityPending)button.textContent='جارٍ طلب الأولوية…';
   else if(open)button.textContent='اطلب أولوية الإجابة';
+};
+render();
+
+// Feedback is displayed for the same five-second window on every screen.
+const soundBeforeFeedback=sound;
+sound=function(kind){
+  if(!isStage&&['correct','wrong'].includes(kind)&&state.resultType===kind)
+    state.feedbackUntil=Date.now()+5000;
+  return soundBeforeFeedback(kind);
+};
+function feedbackActive(){return !!state.resultType&&Number(state.feedbackUntil||0)>Date.now()}
+const resultBeforeReady=renderStageResult;
+renderStageResult=function(){
+  if(!['playing','fast'].includes(state.status)||!state.resultType||!state.feedbackUntil||feedbackActive()){
+    resultBeforeReady();return;
+  }
+  const panel=$('.stage-question'),box=$('#stage-result');
+  panel.classList.toggle('showing-result',true);
+  box.className='stage-result result-ready';box.replaceChildren();
+  const icon=document.createElement('div');icon.className='result-icon';icon.textContent='✦';
+  const title=document.createElement('strong');title.className='result-title';title.textContent='استعدوا للسؤال القادم';
+  box.append(icon,title);
+};
+let feedbackWake=null,feedbackWakeAt=0;
+function wakeFeedback(){
+  const until=feedbackActive()?Number(state.feedbackUntil):0;
+  if(until===feedbackWakeAt)return;
+  clearTimeout(feedbackWake);feedbackWakeAt=until;
+  if(until)feedbackWake=setTimeout(()=>{feedbackWakeAt=0;render()},Math.max(1,until-Date.now()+10));
+}
+const nextMainBeforeFeedback=$('#next-question').onclick;
+$('#next-question').onclick=event=>{if(!feedbackActive())nextMainBeforeFeedback(event)};
+const secondBeforeFeedback=$('#fast-second').onclick;
+$('#fast-second').onclick=()=>{if(!feedbackActive())secondBeforeFeedback()};
+const nextFastBeforeFeedback=$('#fast-next').onclick;
+$('#fast-next').onclick=()=>{
+  if(feedbackActive())return;
+  if(state.fastPhase==='review'){$('#fast-second').onclick();return}
+  nextFastBeforeFeedback();
+};
+
+// Both setup and the live fast-round control use the host's configured duration.
+const durationValue=value=>Math.max(5,Math.min(30,Math.round(Number(value)||10)));
+const liveDuration=document.createElement('label');liveDuration.className='field';
+liveDuration.innerHTML='مهلة أسرع إجابة بالثواني<input id="fast-live-time" type="number" min="5" max="30" step="1">';
+$('.fast-setup .card-heading').after(liveDuration);
+const hostFastClock=document.createElement('div');hostFastClock.className='host-fast-clock';
+$('#priority-status').after(hostFastClock);
+function setFastDuration(value){
+  const seconds=durationValue(value);state.fastTime=seconds;
+  $('#fast-time').value=seconds;$('#fast-live-time').value=seconds;
+  if(state.status==='fast'&&['first','second'].includes(state.fastPhase)){
+    state.fastDeadline=Date.now()+seconds*1000;state.fastRemaining=seconds;
+  }else if(state.status==='fast')state.fastRemaining=seconds;
+  persist();
+}
+$('#fast-time').addEventListener('change',e=>setFastDuration(e.target.value));
+$('#fast-live-time').addEventListener('change',e=>setFastDuration(e.target.value));
+const startGameWithDuration=$('#start-game').onclick;
+$('#start-game').onclick=event=>{
+  const seconds=durationValue($('#fast-time').value);
+  startGameWithDuration(event);
+  if(state.status==='playing'){state.fastTime=seconds;persist()}
+};
+const startFastWithDuration=$('#fast-start').onclick;
+$('#fast-start').onclick=()=>{
+  const seconds=durationValue($('#fast-live-time').value||$('#fast-time').value);
+  startFastWithDuration();
+  if(state.status==='fast'){state.fastTime=seconds;state.fastRemaining=seconds;persist()}
+};
+
+// The host can identify the wrong option given aloud so it stays crossed out.
+const wrongChoice=document.createElement('label');wrongChoice.className='field fast-wrong-choice';
+wrongChoice.innerHTML='الإجابة الخاطئة التي قالها الفريق<select id="fast-wrong-option"><option value="">اختر لشطبها (اختياري)</option></select>';
+$('#fast-wrong').before(wrongChoice);
+let wrongChoiceKey='';
+const adjudicateBeforeElimination=adjudicateFast;
+adjudicateFast=function(correct,timeout=false){
+  if(!correct&&!timeout&&state.status==='fast'&&['first','second'].includes(state.fastPhase)){
+    const value=$('#fast-wrong-option').value,q=fastQuestions[state.fastIndex],i=Number(value);
+    if(state.fastOptionsShared&&value===''){notify('حدد الإجابة التي قالها الفريق لشطبها');return}
+    if(value!==''&&q&&q.options[i]!==undefined&&q.options[i]!==q.answer){
+      state.fastEliminated=[...new Set([...(state.fastEliminated||[]),i])];
+    }
+  }
+  adjudicateBeforeElimination(correct,timeout);
+};
+const phoneOptions=document.createElement('div');phoneOptions.className='fast-phone-options hidden';
+$('#join-view').append(phoneOptions);
+const renderBeforeTiming=render;
+render=()=>{
+  const focused=document.activeElement,editing=focused&&['fast-time','fast-live-time'].includes(focused.id);
+  const draft=editing?focused.value:null;
+  renderBeforeTiming();wakeFeedback();
+  if(editing)focused.value=draft;
+  const waiting=feedbackActive(),fast=state.status==='fast',active=fast&&['first','second'].includes(state.fastPhase);
+  $('#next-question').disabled=state.status==='playing'&&waiting;
+  if(fast){
+    $('#fast-second').disabled=waiting;
+    $('#fast-next').disabled=waiting||!['done','ready','review'].includes(state.fastPhase);
+    $('#fast-next').textContent=state.fastPhase==='review'?'افتح السؤال للخصم ←':'السؤال التالي ←';
+    const seconds=active?fastSeconds():durationValue(state.fastTime);
+    hostFastClock.textContent='المؤقت · '+fa(seconds)+' ثانية';
+    if(active||state.fastPhase==='open'){
+      $('#stage-timer').textContent=fa(seconds);$('#stage-timer').classList.add('timer-live');
+    }
+    if(joinTeam)$('#join-timer').textContent=active&&fastSide(state.fastOwner)===joinTeam
+      ?fa(seconds)+' ث':state.fastPhase==='open'?fa(durationValue(state.fastTime))+' ث':'—';
+    const q=fastQuestions[state.fastIndex],removed=new Set(state.fastEliminated||[]);
+    const shared=!!(state.fastOptionsShared||state.fastOptionsEnabled);
+    if(q&&shared&&state.fastQuestionVisible){
+      const options=$('#stage-options');options.replaceChildren();
+      q.options.forEach((text,i)=>{
+        const item=document.createElement('div');item.className='stage-option'+(removed.has(i)?' option-eliminated':'');
+        const mark=document.createElement('em');mark.textContent=['أ','ب','ج','د'][i];item.append(mark,text);options.append(item);
+      });
+    }
+    const key=state.fastToken+':'+state.fastIndex+':'+state.fastPhase;
+    const select=$('#fast-wrong-option');
+    if(key!==wrongChoiceKey||select.options.length===1){
+      wrongChoiceKey=key;select.replaceChildren(new Option('اختر الإجابة لشطبها',''));
+      q?.options.forEach((text,i)=>{if(text!==q.answer&&!removed.has(i))select.add(new Option(text,String(i)))});
+      select.add(new Option('إجابة خارج الاختيارات','external'));
+    }
+    wrongChoice.classList.toggle('hidden',!hostDevice||!active);
+    phoneOptions.replaceChildren();phoneOptions.classList.toggle('hidden',!joinTeam||!active||fastSide(state.fastOwner)!==joinTeam||!shared);
+    if(joinTeam&&active&&fastSide(state.fastOwner)===joinTeam&&shared&&q)
+      q.options.forEach((text,i)=>{if(!removed.has(i)){const el=document.createElement('div');el.className='stage-option';el.textContent=text;phoneOptions.append(el)}});
+    for(const control of [hostHelp,joinHelp])
+      if(shared)control.buttons[0].disabled=true;
+  }else{
+    wrongChoice.classList.add('hidden');phoneOptions.classList.add('hidden');
+  }
+  if(!editing){
+    $('#fast-live-time').value=durationValue(state.fastTime);
+    $('#fast-time').value=durationValue(state.fastTime);
+  }
 };
 render();
 
