@@ -148,3 +148,16 @@ body:has(#stage-view:not(.hidden)){padding:0;background:#061225}body:has(#stage-
 @keyframes result-rise{from{transform:translateY(12px);opacity:0}to{transform:translateY(0);opacity:1}}
 @media(prefers-reduced-motion:reduce){.stage-result .result-icon,.stage-result .result-title,.stage-result .result-reward{animation:none}}
 .join-timer.timer-live{display:inline-grid;place-items:center;min-width:110px;min-height:66px;padding:8px 18px;border:2px solid #f1ce70;border-radius:16px;background:#07152b;color:#ffe293;font-size:36px;font-weight:900;font-variant-numeric:tabular-nums;box-shadow:0 0 24px #f0c85b44}
+
+/* Readable team details at television distance. */
+#stage-view .stage-members{font-size:clamp(18px,1.55vw,30px);line-height:1.45;color:#e1e8f2;font-weight:700;overflow-wrap:anywhere}
+#stage-view .stage-scoreline strong{font-size:clamp(48px,4.8vw,88px);line-height:1.15;font-variant-numeric:tabular-nums}
+#stage-view .stage-scoreline small,#stage-view .stage-earned{font-size:clamp(16px,1.35vw,25px)}
+#stage-view .stage-earned b{font-size:clamp(26px,2.5vw,46px);line-height:1.25;font-variant-numeric:tabular-nums}
+#panel-play .main-actions-grid button,#panel-fast .host-actions button{font-size:16px;line-height:1.5;min-height:50px}
+#panel-play .main-actions-grid{gap:10px}
+@media(max-width:700px){
+  #stage-view .stage-members{font-size:clamp(12px,2.8vw,18px)}
+  #stage-view .stage-scoreline strong{font-size:clamp(28px,6vw,48px)}
+  #stage-view .stage-earned b{font-size:clamp(17px,4vw,26px)}
+}
