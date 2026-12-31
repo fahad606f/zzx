@@ -721,11 +721,12 @@ render=()=>{
 };
 render();
 
-// Feedback is displayed for the same five-second window on every screen.
+// Feedback is displayed for ten seconds on every screen.
+const RESULT_DISPLAY_MS=10000;
 const soundBeforeFeedback=sound;
 sound=function(kind){
   if(!isStage&&['correct','wrong'].includes(kind)&&state.resultType===kind)
-    state.feedbackUntil=Date.now()+5000;
+    state.feedbackUntil=Date.now()+RESULT_DISPLAY_MS;
   return soundBeforeFeedback(kind);
 };
 function feedbackActive(){return !!state.resultType&&Number(state.feedbackUntil||0)>Date.now()}
@@ -1001,7 +1002,7 @@ $('#fast-next').onclick=()=>{
 };
 render();
 
-// Each display measures the five seconds from the moment it receives a result.
+// Each display measures the result duration from the moment it receives it.
 // Device clock differences and network delay must not skip the result screen.
 let displayFeedbackKey='',displayFeedbackEnd=0,displayFeedbackTimer=null,displayReadyPlayed=false;
 const cueBeforeReady=playStageCue;
@@ -1025,8 +1026,8 @@ renderStageResult=function(){
     state.soundCue?.id||state.feedbackUntil||state.result].join(':');
   if(key!==displayFeedbackKey){
     clearTimeout(displayFeedbackTimer);displayFeedbackKey=key;displayReadyPlayed=false;
-    displayFeedbackEnd=performance.now()+5000;
-    displayFeedbackTimer=setTimeout(()=>{if(displayFeedbackKey===key)renderStageResult()},5010);
+    displayFeedbackEnd=performance.now()+RESULT_DISPLAY_MS;
+    displayFeedbackTimer=setTimeout(()=>{if(displayFeedbackKey===key)renderStageResult()},RESULT_DISPLAY_MS+10);
   }
   if(performance.now()<displayFeedbackEnd){
     if(!$('#stage-result').classList.contains('result-'+state.resultType))resultBeforeReady();
@@ -1038,6 +1039,19 @@ renderStageResult=function(){
   const title=document.createElement('strong');title.className='result-title';title.textContent='استعدوا للسؤال القادم';
   box.append(icon,title);
   if(!displayReadyPlayed){displayReadyPlayed=true;playStageCue('ready')}
+};
+render();
+
+// Show the answer automatically on the host's controls only. This does not
+// change answerVisible, which controls the separate public reveal action.
+const renderBeforeHostAnswers=render;
+render=()=>{
+  renderBeforeHostAnswers();
+  if(!hostDevice)return;
+  const main=state.status==='playing'&&state.questionVisible?state.questions[state.round]:null;
+  const fast=state.status==='fast'&&state.fastQuestionVisible?fastQuestions[state.fastIndex]:null;
+  $('#active-answer').textContent=main?.answer||'—';
+  $('#fast-answer').textContent=fast?'الإجابة الصحيحة للمضيف · '+fast.answer:'الإجابة الصحيحة للمضيف · —';
 };
 render();
 
