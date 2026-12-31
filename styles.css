@@ -96,3 +96,16 @@ body:has(#stage-view:not(.hidden)){padding:0;background:#061225}body:has(#stage-
 .stage-team-qr canvas{image-rendering:pixelated}
 @media(max-width:700px){#stage-view.fast-mode .stage-team-qr:not(.hidden){width:min(100%,105px)}}
 @media(prefers-reduced-motion:reduce){.result-confetti i{animation:none}}
+
+/* Keep the question and both scan codes on the TV at the same time. */
+#stage-view.fast-mode{display:grid;direction:ltr;grid-template-columns:minmax(150px,1fr) minmax(0,2.25fr) minmax(150px,1fr);grid-template-rows:auto minmax(0,1fr) auto;column-gap:clamp(12px,2vw,32px);row-gap:12px;padding:3vh 4vw 2vh}
+#stage-view.fast-mode .stage-top{grid-column:1/-1;grid-row:1;direction:rtl}
+#stage-view.fast-mode .stage-scores{display:contents}
+#stage-view.fast-mode .stage-emblem{display:none}
+#stage-view.fast-mode .stage-team{grid-row:2;align-self:center;direction:rtl;width:100%;max-width:none;margin:0;padding:clamp(10px,1.3vw,20px)}
+#stage-view.fast-mode .team-blue{grid-column:1;justify-self:stretch}
+#stage-view.fast-mode .team-gold{grid-column:3;justify-self:stretch}
+#stage-view.fast-mode .stage-question{grid-column:2;grid-row:2;align-self:center;direction:rtl;width:100%;margin:0;min-height:clamp(190px,34vh,340px);padding:clamp(14px,2vw,34px)}
+#stage-view.fast-mode .stage-bottom{grid-column:1/-1;grid-row:3;direction:rtl;margin:0}
+#stage-view.fast-mode .stage-team-qr:not(.hidden){width:min(100%,clamp(120px,22vh,220px))}
+@media(max-width:700px){#stage-view.fast-mode{grid-template-columns:minmax(65px,1fr) minmax(0,1.7fr) minmax(65px,1fr);column-gap:6px;padding:18px 10px}#stage-view.fast-mode .stage-team{padding:8px 3px}#stage-view.fast-mode .stage-question{padding:12px 5px}#stage-view.fast-mode .stage-question h2{font-size:16px}}
