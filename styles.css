@@ -176,3 +176,34 @@ body:has(#stage-view:not(.hidden)){padding:0;background:#061225}body:has(#stage-
   #stage-view .stage-options{grid-template-columns:repeat(2,minmax(0,1fr));max-width:none;gap:clamp(7px,.7vw,12px)}
   #stage-view .stage-option{overflow-wrap:anywhere;padding:clamp(9px,1.1vw,17px)}
 }
+
+/* Both rounds share the same symmetric columns and vertical placement. */
+@media(min-width:701px){
+  #stage-view:not(.fast-mode),#stage-view.fast-mode{
+    display:grid;direction:ltr;
+    grid-template-columns:minmax(0,1fr) minmax(0,2.35fr) minmax(0,1fr);
+    grid-template-rows:auto auto minmax(0,1fr) auto;
+    column-gap:clamp(12px,2vw,32px);row-gap:12px;
+  }
+  #stage-view .stage-top{grid-column:1/-1;grid-row:1;direction:rtl}
+  #stage-view .stage-scores{display:contents}
+  #stage-view .stage-emblem{display:none}
+  #stage-view:not(.fast-mode) .stage-team,#stage-view.fast-mode .stage-team{grid-row:2;align-self:start;justify-self:stretch;width:100%;max-width:none;margin:0;direction:rtl}
+  #stage-view:not(.fast-mode) .team-blue,#stage-view.fast-mode .team-blue{grid-column:1}
+  #stage-view:not(.fast-mode) .team-gold,#stage-view.fast-mode .team-gold{grid-column:3}
+  #stage-view:not(.fast-mode) .stage-question,#stage-view.fast-mode .stage-question{
+    grid-column:2;grid-row:2;justify-self:stretch;align-self:center;
+    direction:rtl;width:100%;max-width:none;min-width:0;
+    margin:clamp(24px,5vh,60px) 0 0;
+    transform:translateY(clamp(12px,2vh,26px));
+  }
+  #stage-view .stage-bottom,#stage-view.fast-mode .stage-bottom{grid-column:1/-1;grid-row:4;direction:rtl;margin:0}
+  #stage-view .stage-final{grid-column:1/-1;grid-row:2;direction:rtl}
+}
+.fast-question-editor{margin:12px 0;padding:12px;border:1px solid #43506a;border-radius:12px}
+.fast-question-editor summary{cursor:pointer;color:var(--gold);font-size:16px;font-weight:700}
+.fast-question-editor p,.fast-question-editor small{color:var(--muted);font-size:13px;line-height:1.6}
+.fast-question-editor form,.fast-question-editor label{display:grid;gap:7px}
+.fast-question-editor form{margin-top:12px;gap:12px}
+.fast-question-editor input{width:100%;min-width:0;background:#0a172b;color:var(--text);border:1px solid #344863;border-radius:8px;padding:10px;font-size:16px}
+.custom-fast-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}

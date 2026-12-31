@@ -14,7 +14,7 @@ function renderQuestions(){let search=$('#search-questions').value.trim(),cat=$(
 function updateSelection(){$('#selected-count').textContent=fa(selected.size);$('#count-target').textContent=fa(+$('#question-count').value);$('#bank-hint').textContent=`تم اختيار ${fa(selected.size)} من ${fa(+$('#question-count').value)} سؤالاً`}
 function payouts(qs){let weights=qs.map(q=>q.difficulty==='سهل'?1:q.difficulty==='متوسط'?2:3),sum=weights.reduce((a,b)=>a+b,0),total=+$('#prize-total').value||0,min=+$('#prize-min').value||0,units=Math.max(0,Math.round(total/5)),minUnits=Math.ceil(min/5),remaining=Math.max(0,units-minUnits*qs.length),extra=weights.map(w=>Math.floor(remaining*w/sum)),left=remaining-extra.reduce((a,b)=>a+b,0);for(let i=0;i<left;i++)extra[i%qs.length]++;return extra.map(n=>(minUnits+n)*5)}
 function renderStageResult(){const box=$('#stage-result'),panel=$('.stage-question'),kind=state.resultType;if(!box||!panel)return;panel.classList.toggle('showing-result',!!kind);box.replaceChildren();if(!kind){box.className='stage-result';box.textContent=state.result||'';return}box.className='stage-result result-'+kind;const icon=document.createElement('div');icon.className='result-icon';icon.textContent=kind==='correct'?'✓':'×';const title=document.createElement('strong');title.className='result-title';title.textContent=kind==='correct'?'إجابة صحيحة':'إجابة خاطئة';box.append(icon,title);const reward=document.createElement('div');reward.className='result-reward';reward.textContent=kind==='correct'?'+ '+fa(state.resultPoints||100)+' نقطة · + '+fa(state.resultCash||0)+' ريال':(state.result||'حاولوا في السؤال التالي');box.append(reward)}
-function render(){let q=state.questions[state.round]||null;$('#contest-name').value=state.title;$('#team-a').value=state.teamA;$('#team-b').value=state.teamB;$('#members-a').value=state.membersA||'';$('#members-b').value=state.membersB||'';$('#score-a-name').textContent=state.teamA;$('#score-b-name').textContent=state.teamB;$('#score-a').textContent=fa(state.scoreA);$('#score-b').textContent=fa(state.scoreB);$('#round-current').textContent=fa(state.questions.length?state.round+1:0);$('#round-total').textContent=fa(state.questions.length||+$('#question-count').value);$('#timer').textContent=fa(state.remaining);$('#answer-time').value=state.answerTime;$('#game-status').textContent=state.status==='playing'?'المسابقة جارية':state.status==='finished'?'انتهت الجولة':'لم تبدأ الجولة';$('#active-question').textContent=q?(state.questionVisible?q.question:'اضغط «السؤال التالي» لعرض السؤال'):state.status==='finished'?'انتهت المسابقة':'لم يتم اختيار سؤال بعد';$('#active-answer').textContent=state.answerVisible&&q?q.answer:'—';$('#active-difficulty').textContent=q?q.difficulty:'—';$('#active-prize').textContent=q&&state.prizes[state.round]?`${fa(state.prizes[state.round])} ريال`:'—';$('#prize-progress').textContent=q?`من إجمالي ${fa(state.prizes.reduce((a,b)=>a+b,0))} ريال`:'اختر أسئلتك وحدد إجمالي الجوائز';$('#timer-toggle').textContent=timerId?'أوقف المؤقت':'ابدأ المؤقت';$('#stage-title').textContent=state.title;$('#stage-a-name').textContent=state.teamA;$('#stage-b-name').textContent=state.teamB;$('#stage-a-members').textContent=(state.membersA||'').replaceAll('،',' · ');$('#stage-b-members').textContent=(state.membersB||'').replaceAll('،',' · ');$('#stage-a-score').textContent=fa(state.scoreA);$('#stage-b-score').textContent=fa(state.scoreB);$('#stage-a-earned').textContent=`${fa(state.cashA)} ريال`;$('#stage-b-earned').textContent=`${fa(state.cashB)} ريال`;$('#stage-round').textContent=state.status==='finished'?'ختام المسابقة':state.status==='fast'?`أسرع إجابة · ${fa(state.fastIndex+1)} من ٥`:state.status==='playing'?`السؤال ${fa(state.round+1)} من ${fa(state.questions.length)}`:'استعدوا للتحدي';$('#stage-question-text').textContent=state.status==='finished'?'مبارك للفائزين، وشكراً لمشاركتكم!':state.status==='fast'?(state.fastQuestionVisible?fastQuestions[state.fastIndex%fastQuestions.length].question:'فقرة أسرع إجابة · استعدوا'):(q&&state.questionVisible?q.question:'أهلاً بكم في '+state.title);$('#stage-category').textContent=state.status==='fast'?'⚡ فقرة أسرع إجابة':q&&state.questionVisible?q.category:'✦ رمضان يجمعنا ✦';$('#stage-options').innerHTML=state.status==='fast'?(state.fastOptionsEnabled?fastQuestions[state.fastIndex%fastQuestions.length].options.map((o,i)=>'<div class="stage-option"><em>'+['أ','ب','ج','د'][i]+'</em>'+o+'</div>').join(''):''):q&&state.questionVisible?q.options.map((o,i)=>'<div class="stage-option"><em>'+['أ','ب','ج','د','هـ','و'][i]+'</em>'+o+'</div>').join(''):'';$('#stage-timer').textContent=state.questionVisible&&state.timerRunning?fa(state.remaining):state.status==='fast'&&state.fastOwner?fa(state.fastRemaining):'';renderStageResult();$('#stage-footer').textContent=state.status==='finished'?`${state.teamA} ${fa(state.scoreA)} · ${state.teamB} ${fa(state.scoreB)}`:'مسابقة رمضانية للعائلة والأصدقاء';$('#stage-fast-invite').classList.toggle('visible',state.status==='playing');$('#fast-a-name').textContent=state.teamA;$('#fast-b-name').textContent=state.teamB;$('#helps-a').textContent=fa(state.helpsA);$('#helps-b').textContent=fa(state.helpsB);$('#fast-penalty').value=state.fastPenalty;$('#fast-time').value=state.fastTime;$('#fast-start').disabled=!!state.fastUsed;$('#fast-start').textContent=state.fastUsed?(state.status==='fast'?'الفقرة جارية':'اكتملت الفقرة'):'ابدأ الفقرة ⚡';$('#fast-options-toggle').textContent=`أظهر الخيارات للفريق (${fa(+$('#option-cost').value||25)} ريال)`;$('#fast-progress').textContent=`السؤال ${fa(state.fastIndex+1)} من ٥`;let fq=fastQuestions[state.fastIndex%fastQuestions.length];$('#fast-question').textContent=state.fastOpen?fq.question:'افتح السؤال لتفعيل أولوية الإجابة';$('#fast-answer').textContent=state.answerVisible?fq.answer:'الإجابة مخفية عن شاشة العرض';$('#priority-status').textContent=state.fastOwner?`الأولوية لـ ${state.fastOwner} · ${fa(state.fastRemaining)} ث`:(state.fastOpen?'اضغطوا الآن لطلب الأولوية':'الأولوية مغلقة');$('#priority-status').classList.toggle('open',state.fastOpen);$('#room-label').textContent=room;$('#room-code').textContent=room;$('#stage-url').value=location.href.split('?')[0]+'?view=stage&room='+room;$('#host-url').value=location.href.split('?')[0]+'?room='+room;for(const [id,team] of [['qr-a','a'],['qr-b','b']]){let url=location.href.split('?')[0]+`?join=${team}&room=${room}`;$('#'+id).innerHTML=`<a href="${url}" title="افتح صفحة الفريق"><img alt="رمز فريق ${team==='a'?'الأول':'الثاني'}" width="148" height="148" src="https://api.qrserver.com/v1/create-qr-code/?size=148x148&data=${encodeURIComponent(url)}"></a>`}}
+function render(){let q=state.questions[state.round]||null;$('#contest-name').value=state.title;$('#team-a').value=state.teamA;$('#team-b').value=state.teamB;$('#members-a').value=state.membersA||'';$('#members-b').value=state.membersB||'';$('#score-a-name').textContent=state.teamA;$('#score-b-name').textContent=state.teamB;$('#score-a').textContent=fa(state.scoreA);$('#score-b').textContent=fa(state.scoreB);$('#round-current').textContent=fa(state.questions.length?state.round+1:0);$('#round-total').textContent=fa(state.questions.length||+$('#question-count').value);$('#timer').textContent=fa(state.remaining);$('#answer-time').value=state.answerTime;$('#game-status').textContent=state.status==='playing'?'المسابقة جارية':state.status==='finished'?'انتهت الجولة':'لم تبدأ الجولة';$('#active-question').textContent=q?(state.questionVisible?q.question:'اضغط «السؤال التالي» لعرض السؤال'):state.status==='finished'?'انتهت المسابقة':'لم يتم اختيار سؤال بعد';$('#active-answer').textContent=state.answerVisible&&q?q.answer:'—';$('#active-difficulty').textContent=q?q.difficulty:'—';$('#active-prize').textContent=q&&state.prizes[state.round]?`${fa(state.prizes[state.round])} ريال`:'—';$('#prize-progress').textContent=q?`من إجمالي ${fa(state.prizes.reduce((a,b)=>a+b,0))} ريال`:'اختر أسئلتك وحدد إجمالي الجوائز';$('#timer-toggle').textContent=timerId?'أوقف المؤقت':'ابدأ المؤقت';$('#stage-title').textContent=state.title;$('#stage-a-name').textContent=state.teamA;$('#stage-b-name').textContent=state.teamB;$('#stage-a-members').textContent=(state.membersA||'').replaceAll('،',' · ');$('#stage-b-members').textContent=(state.membersB||'').replaceAll('،',' · ');$('#stage-a-score').textContent=fa(state.scoreA);$('#stage-b-score').textContent=fa(state.scoreB);$('#stage-a-earned').textContent=`${fa(state.cashA)} ريال`;$('#stage-b-earned').textContent=`${fa(state.cashB)} ريال`;$('#stage-round').textContent=state.status==='finished'?'ختام المسابقة':state.status==='fast'?`أسرع إجابة · ${fa(state.fastIndex+1)} من ٥`:state.status==='playing'?`السؤال ${fa(state.round+1)} من ${fa(state.questions.length)}`:'استعدوا للتحدي';$('#stage-question-text').textContent=state.status==='finished'?'مبارك للفائزين، وشكراً لمشاركتكم!':state.status==='fast'?(state.fastQuestionVisible?fastQuestions[state.fastIndex%fastQuestions.length].question:'فقرة أسرع إجابة · استعدوا'):(q&&state.questionVisible?q.question:'أهلاً بكم في '+state.title);$('#stage-category').textContent=state.status==='fast'?'⚡ فقرة أسرع إجابة':q&&state.questionVisible?q.category:'✦ رمضان يجمعنا ✦';$('#stage-options').innerHTML=state.status==='fast'?(state.fastOptionsEnabled?fastQuestions[state.fastIndex%fastQuestions.length].options.map((o,i)=>'<div class="stage-option"><em>'+['أ','ب','ج','د'][i]+'</em>'+escapeHtml(o)+'</div>').join(''):''):q&&state.questionVisible?q.options.map((o,i)=>'<div class="stage-option"><em>'+['أ','ب','ج','د','هـ','و'][i]+'</em>'+escapeHtml(o)+'</div>').join(''):'';$('#stage-timer').textContent=state.questionVisible&&state.timerRunning?fa(state.remaining):state.status==='fast'&&state.fastOwner?fa(state.fastRemaining):'';renderStageResult();$('#stage-footer').textContent=state.status==='finished'?`${state.teamA} ${fa(state.scoreA)} · ${state.teamB} ${fa(state.scoreB)}`:'مسابقة رمضانية للعائلة والأصدقاء';$('#stage-fast-invite').classList.toggle('visible',state.status==='playing');$('#fast-a-name').textContent=state.teamA;$('#fast-b-name').textContent=state.teamB;$('#helps-a').textContent=fa(state.helpsA);$('#helps-b').textContent=fa(state.helpsB);$('#fast-penalty').value=state.fastPenalty;$('#fast-time').value=state.fastTime;$('#fast-start').disabled=!!state.fastUsed;$('#fast-start').textContent=state.fastUsed?(state.status==='fast'?'الفقرة جارية':'اكتملت الفقرة'):'ابدأ الفقرة ⚡';$('#fast-options-toggle').textContent=`أظهر الخيارات للفريق (${fa(+$('#option-cost').value||25)} ريال)`;$('#fast-progress').textContent=`السؤال ${fa(state.fastIndex+1)} من ٥`;let fq=fastQuestions[state.fastIndex%fastQuestions.length];$('#fast-question').textContent=state.fastOpen?fq.question:'افتح السؤال لتفعيل أولوية الإجابة';$('#fast-answer').textContent=state.answerVisible?fq.answer:'الإجابة مخفية عن شاشة العرض';$('#priority-status').textContent=state.fastOwner?`الأولوية لـ ${state.fastOwner} · ${fa(state.fastRemaining)} ث`:(state.fastOpen?'اضغطوا الآن لطلب الأولوية':'الأولوية مغلقة');$('#priority-status').classList.toggle('open',state.fastOpen);$('#room-label').textContent=room;$('#room-code').textContent=room;$('#stage-url').value=location.href.split('?')[0]+'?view=stage&room='+room;$('#host-url').value=location.href.split('?')[0]+'?room='+room;for(const [id,team] of [['qr-a','a'],['qr-b','b']]){let url=location.href.split('?')[0]+`?join=${team}&room=${room}`;$('#'+id).innerHTML=`<a href="${url}" title="افتح صفحة الفريق"><img alt="رمز فريق ${team==='a'?'الأول':'الثاني'}" width="148" height="148" src="https://api.qrserver.com/v1/create-qr-code/?size=148x148&data=${encodeURIComponent(url)}"></a>`}}
 for(const [question,options] of [
 ['ما أصغر عظمة في جسم الإنسان؟',['عظمة الركاب في الأذن','عظمة المطرقة في الأذن','عظمة السندان في الأذن','عظمة الشظية','عظمة الزورقية','عظمة الترقوة']],
 ['ما اسم تحول المادة من الحالة الصلبة إلى الغازية مباشرة؟',['التسامي','التبخر','التكاثف','الترسب','الانصهار','التجمد']],
@@ -487,7 +487,8 @@ async function claimFastPriority(side){
     let saved=claimed;
     if(supa){
       const {data,error}=await supa.from('ramadan_rooms').update({payload:claimed}).eq('room_id',room)
-        .contains('payload',{fastOpen:true,fastOwner:'',fastToken:state.fastToken}).select('payload');
+        .contains('payload',{fastOpen:true,fastOwner:'',fastToken:state.fastToken,
+          fastIndex:state.fastIndex,fastPhase:state.fastPhase||'open'}).select('payload');
       if(error)throw Error('sync');
       if(!data?.length)throw Error('closed');
       saved=data[0].payload||claimed;
@@ -692,6 +693,8 @@ persist=function(options={}){
     const snapshot=structuredClone(state);
     roomWriteQueue=roomWriteQueue.then(async()=>{
       if(!supa)await waitForSync();
+      // A newer local change or a server acknowledgement superseded this write.
+      if(hostDevice&&snapshot._updatedAt!==state._updatedAt)return;
       const {error}=await supa.from('ramadan_rooms').upsert({room_id:room,payload:snapshot},{onConflict:'room_id'});
       if(error)throw error;
       syncStatus('المزامنة الحية متصلة · الغرفة '+room);
@@ -1012,10 +1015,10 @@ $('#next-question').onclick=event=>{
 const fastNextWithBudget=$('#fast-next').onclick;
 $('#fast-next').onclick=()=>{
   if(feedbackActive())return;
-  const resume=state.fastResume?{...state.fastResume}:null,oldIndex=state.fastIndex;
+  const resume=state.fastResume?{...state.fastResume}:null,oldIndex=state.fastIndex,token=state.fastToken;
   fastNextWithBudget();
   if(state.status==='playing'&&resume){
-    state.fastCompleted=true;state.resultType=resume.resultType||'';state.result=resume.result||'';
+    state.fastCompleted=true;state.completedFastToken=token;state.resultType=resume.resultType||'';state.result=resume.result||'';
     state.resultPoints=resume.resultPoints||0;state.resultCash=resume.resultCash||0;
     state.resultTeam=resume.resultTeam||'';state.feedbackUntil=resume.feedbackUntil||0;
     persist();
@@ -1155,6 +1158,77 @@ render=()=>{
 };
 const renderBonusCleanup=render;
 render=()=>{if(!state.bonusActive||state.status!=='playing')$('.stage-question').classList.remove('bonus-question');renderBonusCleanup()};
+render();
+
+// Ignore delayed snapshots from earlier fast questions or earlier phases.
+// Device clocks can differ, so question order takes precedence over wall time.
+const mergeBeforeFastOrder=mergeIncoming;
+mergeIncoming=function(incoming){
+  if(incoming&&state.status==='fast'&&incoming.status==='fast'&&
+    state.fastToken&&incoming.fastToken===state.fastToken){
+    const order={ready:0,open:1,first:2,review:3,second:4,done:5};
+    const currentIndex=Number(state.fastIndex)||0,nextIndex=Number(incoming.fastIndex)||0;
+    const currentPhase=order[state.fastPhase]??0,nextPhase=order[incoming.fastPhase]??0;
+    if(nextIndex<currentIndex||(nextIndex===currentIndex&&nextPhase<currentPhase))return state;
+    if(nextIndex>currentIndex||(nextIndex===currentIndex&&nextPhase>currentPhase)){
+      return mergeBeforeFastOrder({...incoming,_updatedAt:Math.max(Number(incoming._updatedAt)||0,(Number(state._updatedAt)||0)+1)});
+    }
+  }
+  if(incoming?.status==='fast'&&state.status==='playing'&&state.fastCompleted&&
+    incoming.fastToken&&incoming.fastToken===state.completedFastToken)return state;
+  return mergeBeforeFastOrder(incoming);
+};
+
+// The host may replace a ready fast question or enter one from the panel.
+// Keep the five slots and share replacements with every display.
+const originalFastSlots=structuredClone(fastQuestions);
+function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+const fastEditor=document.createElement('details');fastEditor.className='fast-question-editor';
+fastEditor.innerHTML='<summary>إضافة أو تبديل سؤال سريع</summary><p>يُحفظ السؤال في خانة السؤال الحالي قبل فتحه.</p><button type="button" class="secondary" id="replace-fast-question">تبديل من البنك عشوائياً</button><form id="custom-fast-form"><label>نص السؤال<input required id="custom-fast-text"></label><div class="custom-fast-options"></div><small>الخيار الأول هو الإجابة الصحيحة.</small><button class="primary" type="submit">حفظ السؤال في الخانة الحالية</button></form>';
+$('#fast-open').parentElement.after(fastEditor);
+for(let i=0;i<6;i++){
+  const label=document.createElement('label');label.textContent=i===0?'الإجابة الصحيحة':'الخيار '+fa(i+1);
+  const input=document.createElement('input');input.required=true;input.className='custom-fast-option';label.append(input);
+  fastEditor.querySelector('.custom-fast-options').append(label);
+}
+function saveFastSlot(question){
+  if(state.status!=='fast'||state.fastPhase!=='ready')return;
+  state.fastOverrides={...(state.fastOverrides||{}),[state.fastIndex]:question};
+  fastEditor.querySelector('form').reset();fastEditor.open=false;persist();notify('تم تحديث السؤال السريع');
+}
+function shuffledOptions(options){
+  const result=[...options];
+  for(let i=result.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[result[i],result[j]]=[result[j],result[i]]}
+  return result;
+}
+$('#replace-fast-question').onclick=()=>{
+  const used=new Set([...state.questions.map(q=>q.question),...fastQuestions.map(q=>q.question)]);
+  const pool=QUESTIONS.filter(q=>!used.has(q.question));
+  if(!pool.length){notify('لا توجد أسئلة أخرى في البنك');return}
+  const q=pool[Math.floor(Math.random()*pool.length)];
+  const options=[...q.options];
+  const extras=QUESTIONS.flatMap(x=>x.options);
+  for(const option of extras){if(options.length>=6)break;if(!options.includes(option))options.push(option)}
+  saveFastSlot({question:q.question,answer:q.answer,options:shuffledOptions(options)});
+};
+$('#custom-fast-form').onsubmit=event=>{
+  event.preventDefault();
+  const question=$('#custom-fast-text').value.trim(),options=[...document.querySelectorAll('.custom-fast-option')].map(x=>x.value.trim());
+  if(!question||options.some(x=>!x)||new Set(options).size!==6){notify('أدخل سؤالاً وستة خيارات مختلفة');return}
+  const answer=options[0];
+  saveFastSlot({question,answer,options:shuffledOptions(options)});
+};
+const renderBeforeFastEditor=render;
+render=()=>{
+  for(let i=0;i<originalFastSlots.length;i++)fastQuestions[i]=state.fastOverrides?.[i]||originalFastSlots[i];
+  fastEditor.classList.toggle('hidden',!hostDevice||state.status!=='fast'||state.fastPhase!=='ready');
+  renderBeforeFastEditor();
+};
+const startBeforeFastEditor=$('#start-game').onclick;
+$('#start-game').onclick=event=>{
+  const session=state.mainFlowSession;startBeforeFastEditor(event);
+  if(state.status==='playing'&&state.mainFlowSession!==session){state.fastOverrides={};persist()}
+};
 render();
 
 
