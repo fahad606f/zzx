@@ -69,7 +69,7 @@ function allocateCombinedBudget(mainQuestions,total,min,includeFast=true){
 const originalStartGame=$('#start-game').onclick;
 $('#start-game').onclick=()=>{
   const total=Number($('#prize-total').value),min=Number($('#prize-min').value)||0;
-  const includeFast=$('#include-fast')?.checked!==false,qs=[...selected].map(id=>QUESTIONS.find(q=>q.id===id)).filter(Boolean);
+  const includeFast=true,qs=[...selected].map(id=>QUESTIONS.find(q=>q.id===id)).filter(Boolean);
   const all=[...qs,...(includeFast?fastQuestions.map(q=>({...q,difficulty:'صعب'})):[])];
   if(!Number.isFinite(total)||total%5!==0){notify('إجمالي الميزانية يجب أن يكون من مضاعفات ٥ ريالات');return}
   if(total<minimumAllocation(all,min)){notify('الميزانية المطلوبة للحد الأدنى وتدرج الصعوبة '+fa(minimumAllocation(all,min))+' ريال');return}
@@ -109,8 +109,8 @@ $('#fast-open').onclick=()=>{originalFastOpen();announceRound();render()};
 $('#fast-correct').onclick=()=>{
   if(!state.fastOwner){notify('ما فيه فريق أخذ الأولوية');return}
   const prize=Math.max(0,(state.fastPrizes?.[state.fastIndex]||0)-(state.fastOptionsEnabled?state.fastPrizeDiscount:0));
-  if(state.fastOwner===state.teamA){state.scoreA+=100;state.cashA+=prize}else{state.scoreB+=100;state.cashB+=prize}
-  state.answerVisible=true;state.fastOpen=false;state.resultType='correct';state.resultPoints=100;state.resultCash=prize;state.result=`إجابة صحيحة! +١٠٠ نقطة · +${fa(prize)} ريال`;
+  if(state.fastOwner===state.teamA){state.scoreA+=150;state.cashA+=prize}else{state.scoreB+=150;state.cashB+=prize}
+  state.answerVisible=true;state.fastOpen=false;state.resultType='correct';state.resultPoints=150;state.resultCash=prize;state.result=`إجابة صحيحة! +١٥٠ نقطة · +${fa(prize)} ريال`;
   if(fastTimerId){clearInterval(fastTimerId);fastTimerId=null}sound('correct');persist();
 };
 
@@ -536,8 +536,8 @@ function adjudicateFast(correct,timeout=false){
   state.resultTeam=state.fastOwner;state.resultPoints=0;state.resultCash=0;state.answerVisible=true;
   if(correct){
     const prize=Math.max(0,(state.fastPrizes?.[state.fastIndex]||0)-(Number(state.fastPrizeDiscount)||0));
-    if(side==='a'){state.scoreA+=100;state.cashA+=prize}else{state.scoreB+=100;state.cashB+=prize}
-    state.resultType='correct';state.resultPoints=100;state.resultCash=prize;
+    if(side==='a'){state.scoreA+=150;state.cashA+=prize}else{state.scoreB+=150;state.cashB+=prize}
+    state.resultType='correct';state.resultPoints=150;state.resultCash=prize;
     state.result='إجابة صحيحة';state.fastPhase='done';sound('correct');
   }else{
     const penalty=first?Math.max(0,Number($('#fast-penalty').value)||0):0;
@@ -870,9 +870,8 @@ const extraFastChoices=[
 fastQuestions.forEach((q,i)=>{q.answer=q.answer.trim();q.options=[...new Set([...q.options,...extraFastChoices[i]])].slice(0,6)});
 const optionMarks=['أ','ب','ج','د','هـ','و'];
 const includeField=document.createElement('label');includeField.className='include-fast-field';
-includeField.innerHTML='<input id="include-fast" type="checkbox" checked> تضمين خمسة أسئلة من أسرع إجابة في الميزانية';
+includeField.textContent='تشمل الميزانية خمسة أسئلة من أسرع إجابة تلقائيًا';
 $('#fast-time').closest('label').after(includeField);
-$('#include-fast').checked=state.fastIncluded!==false;
 $('#option-cost').closest('label').classList.add('hidden');
 $('.fast-setup .helper-note').textContent='لكل فريق ثلاث وسائل حذف. تظهر الخيارات الستة من بداية السؤال.';
 const fastHostOptions=document.createElement('div');fastHostOptions.className='fast-host-options';
@@ -920,8 +919,8 @@ render=()=>{
     }
   }
   $('#allocation-label').textContent=state.prizeBudget
-    ?'توزيع كامل · '+moneyText(state.prizeBudget)+' على '+fa((state.mainQuestionCount||0)+(state.fastIncluded===false?0:5))+' سؤالاً'
-    :'يشمل الأسئلة المختارة وفق إعداد تضمين السريع';
+    ?'توزيع كامل · '+moneyText(state.prizeBudget)+' على '+fa((state.mainQuestionCount||0)+5)+' سؤالاً'
+    :'يشمل الأسئلة المختارة وخمسة أسئلة من أسرع إجابة';
 };
 render();
 
@@ -945,7 +944,7 @@ function allocateFuturePrizes(){
     }
     for(let i=start;i<state.questions.length;i++)main.push(i);
   }
-  if(state.fastIncluded!==false){
+  {
     if(!state.fastUsed){for(let i=0;i<5;i++)fast.push(i)}
     else if(state.status==='fast'){
       let start=state.fastIndex;
@@ -970,8 +969,30 @@ $('#start-game').onclick=event=>{
   if(state.status==='playing'&&state.mainFlowSession!==session){state.fastCompleted=false;persist()}
 };
 const startFastWithPlan=$('#fast-start').onclick;
+// Older saved rounds may have excluded the fast questions. Reserve their prizes
+// from the unspent budget without changing awards already paid or displayed.
+function ensureFastAllocation(){
+  if(state.fastIncluded===true&&state.fastPrizes?.length===5)return true;
+  if(state.status!=='playing'||state.fastUsed)return false;
+  const start=Number(state.round)||0,main=[];
+  let reserved=(state.replacementPrizes||[]).reduce((sum,n)=>sum+(Number(n)||0),0);
+  let first=start;
+  if(state.questionVisible){
+    if(!state.resultType)reserved+=Number(state.prizes[start])||0;
+    first++;
+  }
+  for(let i=first;i<state.questions.length;i++)main.push(i);
+  const questions=[...main.map(i=>state.questions[i]),...fastQuestions.map(()=>({difficulty:'صعب'}))];
+  const available=budgetLeft()-reserved,min=Number(state.prizeMinimum)||0;
+  if(!state.prizeBudget||available%5!==0||available<minimumAllocation(questions,min)){
+    notify('الرصيد المتبقي لا يكفي لتوزيع جوائز السريع والأسئلة المتبقية. أنشئ مسابقة جديدة بميزانية كافية.');return false;
+  }
+  const amounts=allocateQuestions(questions,available,min);
+  main.forEach((index,i)=>state.prizes[index]=amounts[i]);
+  state.fastPrizes=amounts.slice(main.length);state.fastIncluded=true;persist();return true;
+}
 $('#fast-start').onclick=()=>{
-  if(state.fastIncluded===false){notify('فقرة أسرع إجابة غير مدرجة في ميزانية هذه الجولة');return false}
+  if(!ensureFastAllocation())return false;
   const resume={resultType:state.resultType,resultPoints:state.resultPoints,resultCash:state.resultCash,
     resultTeam:state.resultTeam,feedbackUntil:state.feedbackUntil};
   startFastWithPlan();
@@ -980,6 +1001,7 @@ $('#fast-start').onclick=()=>{
 const nextWithBudget=$('#next-question').onclick;
 $('#next-question').onclick=event=>{
   if(!event?.isTrusted||feedbackActive())return;
+  if(state.status==='playing'&&!ensureFastAllocation())return;
   const last=state.status==='playing'&&state.questionVisible&&state.round===state.questions.length-1;
   if(last&&state.fastIncluded===true&&!state.fastUsed&&state.answerVisible&&!state.replacementPrizes.length){
     $('#fast-start').onclick();showPanel('fast');return;
