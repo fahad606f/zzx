@@ -226,3 +226,10 @@ body:has(#stage-view:not(.hidden)){padding:0;background:#061225}body:has(#stage-
 #stage-view .stage-members,#stage-final .final-members{display:flex;flex-wrap:wrap;justify-content:center;gap:5px 14px}
 #stage-view .stage-members>span,#stage-final .final-members>span{display:inline-block}
 #stage-view .stage-members>span+span:before,#stage-final .final-members>span+span:before{content:'·';margin-left:10px;color:var(--gold)}
+
+.team-answer-grid{display:grid;grid-template-columns:1fr;gap:12px;margin:18px 0 8px;width:100%}
+.team-answer-grid.hidden{display:none!important}
+.team-answer-choice{width:100%;min-height:68px;padding:14px 16px;border:2px solid #ae8151;border-radius:16px;background:#172a46;color:#fff3d4;font-size:clamp(17px,4.8vw,22px);font-weight:800;line-height:1.55;text-align:right;touch-action:manipulation}
+.team-answer-choice:active{background:#76452d;transform:scale(.99)}
+.team-answer-choice:disabled{opacity:.48;text-decoration:line-through;cursor:default}
+.team-answer-status{font-size:16px;color:#ffe09a;text-align:center;min-height:1.5em}

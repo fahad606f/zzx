@@ -27,7 +27,26 @@ function notify(msg){let t=$('#toast');t.textContent=msg;t.classList.add('show')
 function playStageCue(kind){if(!isStage||!stageAudioUnlocked)return;if(kind==='question'){const a=stageSounds.question;a.currentTime=0;a.play().catch(()=>{});return}if(kind==='tick')return;try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();let now=audioCtx.currentTime,notes={correct:[523,659,784,1046],wrong:[330,247,196],final:[392,523,659,784,1046]}[kind]||[523];notes.forEach((freq,i)=>{let o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.setValueAtTime(freq,now+i*.12);g.gain.setValueAtTime(.0001,now+i*.12);g.gain.exponentialRampToValueAtTime(.1,now+i*.12+.025);g.gain.exponentialRampToValueAtTime(.0001,now+i*.12+.28);o.connect(g).connect(audioCtx.destination);o.start(now+i*.12);o.stop(now+i*.12+.3)})}catch{}}
 function syncStageAudio(){if(!isStage)return;const shouldPlay=stageAudioUnlocked&&((state.questionVisible&&state.timerRunning)||(state.status==='fast'&&!!state.fastOwner&&state.fastRemaining>0));for(const key of ['tick','tension']){const a=stageSounds[key];if(shouldPlay&&a.paused)a.play().catch(()=>{});else if(!shouldPlay&&!a.paused){a.pause();a.currentTime=0}}}
 function sound(kind){if(isStage){playStageCue(kind);return}state.soundCue={kind,id:String(Date.now())+'-'+Math.random()};persist()}
-function receiveState(incoming){if(!incoming)return;const cue=incoming.soundCue;if(isStage&&cue?.id&&cue.id!==lastSoundCueId){lastSoundCueId=cue.id;playStageCue(cue.kind)}else if(cue?.id)lastSoundCueId=cue.id;state=mergeIncoming(incoming);render()}
+const playedCueIds=new Set();let lastResultAudioKey='';
+function receiveState(incoming){
+  if(!incoming)return;
+  const merged=mergeIncoming(incoming);
+  if(merged===state)return;
+  state=merged;
+  const cue=state.soundCue;
+  const resultKey=state.status==='finished'?'final:'+String(state.mainFlowSession||state.title):
+    state.resultType?['result',state.mainFlowSession,state.status,state.round,state.fastToken,state.fastIndex,state.fastPhase,state.resultType].join(':'):'';
+  if(!resultKey)lastResultAudioKey='';
+  if(isStage&&cue?.id&&cue.id!==lastSoundCueId&&!playedCueIds.has(cue.id)){
+    lastSoundCueId=cue.id;playedCueIds.add(cue.id);
+    if(playedCueIds.size>200)playedCueIds.delete(playedCueIds.values().next().value);
+    if(!['correct','wrong','final'].includes(cue.kind)||!resultKey||resultKey!==lastResultAudioKey){
+      if(['correct','wrong','final'].includes(cue.kind))lastResultAudioKey=resultKey;
+      playStageCue(cue.kind);
+    }
+  }else if(cue?.id)lastSoundCueId=cue.id;
+  render();
+}
 function showPanel(id){$$('.panel').forEach(p=>p.classList.remove('active'));$('#panel-'+id).classList.add('active');$$('.side-link,.mobile-dock button').forEach(b=>b.classList.toggle('selected',b.dataset.panel===id))}
 $$('[data-panel]').forEach(b=>b.onclick=()=>showPanel(b.dataset.panel));$$('.nav-btn').forEach(b=>b.onclick=()=>{let stage=b.dataset.view==='stage';$('#host-view').classList.toggle('hidden',stage);$('#stage-view').classList.toggle('hidden',!stage);$('.mobile-dock').classList.toggle('hidden',stage);$$('.nav-btn').forEach(x=>x.classList.toggle('active',x===b))});
 let cats=[...new Set(QUESTIONS.map(q=>q.category))];$('#category-filter').innerHTML+=[...cats].map(c=>`<option>${c}</option>`).join('');$('#search-questions').oninput=renderQuestions;$('#category-filter').onchange=renderQuestions;$('#question-count').onchange=()=>{renderQuestions();updateSelection()};$('#clear-selection').onclick=()=>{selected.clear();renderQuestions();updateSelection()};for(const [id,key] of [['contest-name','title'],['team-a','teamA'],['team-b','teamB'],['members-a','membersA'],['members-b','membersB']])$('#'+id).addEventListener('change',()=>{state[key]=$('#'+id).value;persist()});
@@ -120,7 +139,9 @@ $('#fast-next').onclick=()=>{clearTimeout(resultAdvanceTimer);previousFastNext()
 
 // Keep the countdown and result sounds on the TV display only.
 let tickAudioTimer=null,suspenseOsc=[];
-function audioTone(freq,duration,volume=.04,type='sine',when=0){if(!audioCtx||!stageAudioUnlocked)return;const now=audioCtx.currentTime+when,o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.setValueAtTime(freq,now);g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(volume,now+.015);g.gain.exponentialRampToValueAtTime(.0001,now+duration);o.connect(g).connect(audioCtx.destination);o.start(now);o.stop(now+duration+.03)}
+const liveTones=new Set();
+function stopStageTones(){for(const tone of liveTones){try{tone.stop()}catch{}}liveTones.clear()}
+function audioTone(freq,duration,volume=.04,type='sine',when=0){if(!audioCtx||!stageAudioUnlocked)return;const now=audioCtx.currentTime+when,o=audioCtx.createOscillator(),g=audioCtx.createGain();liveTones.add(o);o.onended=()=>liveTones.delete(o);o.type=type;o.frequency.setValueAtTime(freq,now);g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(volume,now+.015);g.gain.exponentialRampToValueAtTime(.0001,now+duration);o.connect(g).connect(audioCtx.destination);o.start(now);o.stop(now+duration+.03)}
 function clockTick(){if(!audioCtx||!stageAudioUnlocked)return;const now=audioCtx.currentTime;audioTone(145,.045,.11,'square');audioTone(78,.065,.07,'triangle',.025);}
 function applause(){if(!audioCtx||!stageAudioUnlocked)return;const length=Math.floor(audioCtx.sampleRate*2.8),buffer=audioCtx.createBuffer(1,length,audioCtx.sampleRate),data=buffer.getChannelData(0);for(let i=0;i<length;i++){const envelope=Math.sin(Math.PI*i/length)*(.38+Math.random()*.62);data[i]=(Math.random()*2-1)*envelope}const src=audioCtx.createBufferSource(),filter=audioCtx.createBiquadFilter(),gain=audioCtx.createGain();src.buffer=buffer;filter.type='highpass';filter.frequency.value=700;gain.gain.value=.32;src.connect(filter).connect(gain).connect(audioCtx.destination);src.start()}
 playStageCue=function(kind){if(!isStage||!stageAudioUnlocked)return;audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();if(kind==='question'){audioTone(392,.22,.05,'sine');audioTone(523,.3,.07,'sine',.12);audioTone(784,.55,.085,'triangle',.24);return}if(kind==='correct'){[523,659,784,1046].forEach((n,i)=>audioTone(n,.42,.08,'triangle',i*.11));applause();return}if(kind==='wrong'){audioTone(370,.28,.09,'sawtooth');audioTone(247,.42,.1,'sawtooth',.24);audioTone(165,.58,.1,'triangle',.48);return}if(kind==='final'){[392,523,659,784,1046].forEach((n,i)=>audioTone(n,.5,.085,'triangle',i*.13));applause()}};
@@ -347,6 +368,7 @@ let mainWaitKey='',fastWaitKey='',activeWaitAudio=null,oneShotAudio=null;
 function stopSupplied(audio){if(audio){audio.pause();try{audio.currentTime=0}catch{}}}
 function playSupplied(name){
   const audio=suppliedAudio[name];if(!audio||!stageAudioUnlocked)return;
+  stopStageTones();
   stopSupplied(oneShotAudio);oneShotAudio=audio;
   try{audio.currentTime=0;audio.play().catch(()=>{})}catch{}
 }
@@ -1260,6 +1282,104 @@ render=()=>{
       const item=document.createElement('span');item.textContent=name;return item;
     }));
   }
+};
+render();
+
+// A team can submit a choice during its own turn. Commit against the shared
+// revision so a late tap or timeout cannot award the same question twice.
+const teamAnswerGrid=document.createElement('div');
+teamAnswerGrid.className='team-answer-grid hidden';
+const teamAnswerStatus=document.createElement('p');
+teamAnswerStatus.className='team-answer-status';teamAnswerStatus.setAttribute('role','status');
+$('.join-card').append(teamAnswerGrid,teamAnswerStatus);
+let teamAnswerPending=false,teamAnswerKey='';
+function fastChoiceOutcome(snapshot,index,timeout=false){
+  const copy=structuredClone(snapshot),q=fastQuestions[copy.fastIndex];
+  const side=fastSide(copy.fastOwner),first=copy.fastPhase==='first';
+  if(copy.status!=='fast'||!['first','second'].includes(copy.fastPhase)||!side||!q)return null;
+  if(!timeout&&(!Number.isInteger(index)||!q.options[index]||(copy.fastEliminated||[]).includes(index)))return null;
+  const correct=!timeout&&q.options[index]===q.answer;
+  copy.fastDeadline=0;copy.fastRemaining=0;copy.fastOpen=false;
+  copy.resultTeam=copy.fastOwner;copy.resultPoints=0;copy.resultCash=0;copy.answerVisible=true;
+  if(correct){
+    const prize=Math.max(0,(copy.fastPrizes?.[copy.fastIndex]||0)-(Number(copy.fastPrizeDiscount)||0));
+    if(side==='a'){copy.scoreA+=150;copy.cashA+=prize}else{copy.scoreB+=150;copy.cashB+=prize}
+    copy.resultType='correct';copy.resultPoints=150;copy.resultCash=prize;
+    copy.result='إجابة صحيحة';copy.fastPhase='done';
+  }else{
+    if(!timeout)copy.fastEliminated=[...new Set([...(copy.fastEliminated||[]),index])];
+    const penalty=first?Math.max(0,Number(copy.fastPenalty)||0):0;
+    if(first){if(side==='a')copy.scoreA=Math.max(0,copy.scoreA-penalty);else copy.scoreB=Math.max(0,copy.scoreB-penalty)}
+    copy.resultType='wrong';copy.resultPoints=-penalty;
+    copy.result=(timeout?'انتهى الوقت':'إجابة خاطئة')+(first?' · خصم '+fa(penalty)+' نقطة':'');
+    if(first){copy.fastFirstSide=side;copy.fastPhase='review'}else copy.fastPhase='done';
+  }
+  copy.feedbackUntil=Date.now()+RESULT_DISPLAY_MS;
+  copy.soundCue={kind:copy.resultType,id:['fast-result',copy.fastToken,copy.fastIndex,snapshot.fastPhase].join(':')};
+  copy._updatedAt=Math.max(Date.now(),(Number(snapshot._updatedAt)||0)+1);
+  return copy;
+}
+async function submitFastChoice(index,timeout=false){
+  if(teamAnswerPending||state.status!=='fast'||!['first','second'].includes(state.fastPhase))return false;
+  const side=fastSide(state.fastOwner);
+  if(timeout?!hostDevice:(!joinTeam||joinTeam!==side||joinToken!==state.fastToken))return false;
+  if(!timeout&&fastSeconds()<=0){teamAnswerStatus.textContent='انتهى الوقت';return false}
+  const snapshot=structuredClone(state),outcome=fastChoiceOutcome(snapshot,index,timeout);
+  if(!outcome)return false;
+  teamAnswerPending=true;teamAnswerStatus.textContent=timeout?'':'جارٍ اعتماد الإجابة…';
+  try{
+    if(!supa&&location.protocol!=='file:')await waitForSync();
+    let saved=outcome;
+    if(supa){
+      const match={status:'fast',fastToken:snapshot.fastToken,fastIndex:snapshot.fastIndex,
+        fastPhase:snapshot.fastPhase,fastOwner:snapshot.fastOwner,fastDeadline:snapshot.fastDeadline};
+      if(snapshot._updatedAt!=null)match._updatedAt=snapshot._updatedAt;
+      const {data,error}=await supa.from('ramadan_rooms').update({payload:outcome})
+        .eq('room_id',room).contains('payload',match).select('payload');
+      if(error||!data?.length)throw Error('stale');
+      saved=data[0].payload||outcome;
+    }
+    receiveState(saved);
+    persist({remote:false,keepTimestamp:true});
+    teamAnswerStatus.textContent=saved.resultType==='correct'?'تم اعتماد الإجابة الصحيحة':'تم اعتماد الإجابة الخاطئة';
+    return true;
+  }catch{
+    teamAnswerStatus.textContent='لم تُعتمد الإجابة. قد يكون الوقت انتهى أو تغير الدور.';
+    if(supa)try{
+      const {data}=await supa.from('ramadan_rooms').select('payload').eq('room_id',room).maybeSingle();
+      if(data?.payload)receiveState(data.payload);
+    }catch{}
+    return false;
+  }finally{teamAnswerPending=false;render()}
+}
+const adjudicateBeforePhoneTimeout=adjudicateFast;
+adjudicateFast=function(correct,timeout=false){
+  if(timeout&&hostDevice&&supa&&location.protocol!=='file:'){void submitFastChoice(null,true);return}
+  return adjudicateBeforePhoneTimeout(correct,timeout);
+};
+const renderBeforeTeamChoices=render;
+render=()=>{
+  renderBeforeTeamChoices();
+  if(!joinTeam)return;
+  phoneOptions.classList.add('hidden');
+  const active=state.status==='fast'&&joinToken===state.fastToken&&
+    ['first','second'].includes(state.fastPhase)&&fastSide(state.fastOwner)===joinTeam&&!state.resultType;
+  const q=fastQuestions[state.fastIndex],removed=new Set(state.fastEliminated||[]);
+  teamAnswerGrid.classList.toggle('hidden',!active||!q);
+  const key=active&&q?[state.fastToken,state.fastIndex,state.fastPhase,q.question,[...removed].join(',')].join(':'):'';
+  if(key!==teamAnswerKey){
+    teamAnswerKey=key;teamAnswerGrid.replaceChildren();
+    if(key){
+      teamAnswerStatus.textContent='اختر إجابة واحدة قبل انتهاء الوقت';
+      q.options.forEach((text,i)=>{
+        const button=document.createElement('button');button.type='button';button.className='team-answer-choice';
+        button.textContent=optionMarks[i]+' · '+text;button.disabled=removed.has(i);
+        button.onclick=()=>{void submitFastChoice(i)};teamAnswerGrid.append(button);
+      });
+    }
+  }
+  for(const button of teamAnswerGrid.querySelectorAll('button'))button.disabled=teamAnswerPending||removed.has([...teamAnswerGrid.children].indexOf(button));
+  if(!active&&state.resultType)teamAnswerStatus.textContent=state.resultType==='correct'?'إجابة صحيحة':'إجابة خاطئة';
 };
 render();
 
