@@ -339,7 +339,7 @@ for(const id of ['award-a','award-b','wrong-answer']){
 
 // Audio files supplied by the host. Playback is confined to the display device.
 const suppliedAudio=isStage?Object.fromEntries(
-  ['f','t','w','z'].map(name=>{const audio=new Audio('quiz-'+name+'.mp4');audio.preload='auto';return [name,audio]})
+  ['f','t','w','z'].map(name=>{const audio=new Audio('quiz-'+name+(name==='t'?'.m4a':'.mp4'));audio.preload='auto';return [name,audio]})
 ):{};
 let mainWaitKey='',fastWaitKey='',activeWaitAudio=null,oneShotAudio=null;
 function stopSupplied(audio){if(audio){audio.pause();try{audio.currentTime=0}catch{}}}
